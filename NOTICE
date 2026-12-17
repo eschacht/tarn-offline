@@ -1,0 +1,54 @@
+Tarn · Offline
+Copyright 2026 Contributors to Tarn · Offline
+
+This product is licensed under the Apache License, Version 2.0.
+
+This product builds upon and includes modified components from the following
+Apache-2.0, MIT, and BSD-2-Clause licensed open-source projects:
+
+1. Tarn / syntriq/tarn-german-pii-base
+   Copyright (c) Syntriq GmbH (https://github.com/Syntriq-GmbH/tarn)
+   Licensed under the Apache License, Version 2.0.
+   Base model: GeistBERT/GeistBERT_base (MIT License).
+   Modifications: Browser application architecture extended for offline single-file
+   execution, 2D column/table reading-order reconstruction, parallel Web Worker
+   execution, additional German business/invoice PII detectors, per-hit exclusion,
+   full DOCX header/footer extraction, and Gzip asset streaming.
+
+2. PaddleOCR / PP-OCRv6 Small (det.onnx, rec.onnx, chars.json)
+   Copyright (c) 2020 PaddlePaddle Authors. All Rights Reserved.
+   Licensed under the Apache License, Version 2.0.
+   Modifications (pursuant to Section 4(b) of the Apache License 2.0):
+   - rec.onnx and chars.json were pruned from 18,710 CJK/multilingual classes to
+     1,755 European/Latin characters and symbols, and the terminal Softmax node
+     was removed for direct logit decoding.
+   - Multi-dimensional float32 weight tensors in det.onnx and rec.onnx were
+     rounded to IEEE-754 float16 mantissa precision and Gzip-compressed for
+     single-file offline bundling.
+
+3. @huggingface/transformers (v4.3.2)
+   Copyright (c) Joshua Lochner & Hugging Face Inc. (Apache-2.0)
+
+4. ONNX Runtime Web (v1.31.0)
+   Copyright (c) Microsoft Corporation (MIT License)
+
+5. Mozilla PDF.js
+   Copyright (c) Mozilla Foundation (Apache-2.0)
+
+6. pdf-lib (v1.17.1)
+   Copyright (c) 2019 Andrew Dillon (MIT License); includes tslib,
+   Copyright (c) Microsoft Corporation (0BSD / Apache-2.0)
+
+7. mammoth.js
+   Copyright (c) 2013 Michael Williamson (BSD-2-Clause License)
+
+8. SheetJS Community Edition (v0.20.3)
+   Copyright (c) 2013-present SheetJS LLC (Apache-2.0)
+
+9. fflate (v0.8.2)
+   Copyright (c) 2020 Arjun Barrett (MIT License)
+
+10. zxing-wasm (v3.1.9) & zxing-cpp
+    Copyright (c) Sec-ant (MIT License) & ZXing-C++ Contributors (Apache-2.0)
+
+See THIRD_PARTY_NOTICES.md for full license texts and detailed attributions.

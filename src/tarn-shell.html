@@ -1,0 +1,1661 @@
+<!doctype html>
+<!--
+  Tarn · Offline — Lokale Dokumenten-Anonymisierung im Browser
+  Lizenz dieser Anwendung: Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+  HINWEISE ZU DRITTKOMPONENTEN, MODELLEN & MODIFIKATIONEN (Apache-2.0 § 4 / MIT / BSD-2-Clause):
+  1. syntriq/tarn-german-pii-base — Copyright (c) Syntriq GmbH (Apache-2.0),
+     basierend auf GeistBERT/GeistBERT_base (MIT). Anwendungs-/Demo-Konzept adaptiert und erweitert
+     von https://github.com/Syntriq-GmbH/tarn (Apache-2.0).
+  2. PP-OCRv6 Small (det.onnx, rec.onnx, chars.json) — Copyright (c) PaddlePaddle Authors (Apache-2.0).
+     MODIFIKATIONSHINWEIS gem. Apache-2.0 § 4(b): rec.onnx und chars.json wurden auf 1.755 europäische/
+     lateinische Zeichen und Symbole reduziert, der finale Softmax-Knoten entfernt sowie mehrdimensionale
+     Gewichtstensoren in det.onnx und rec.onnx auf FP16-Mantisse gerundet und Gzip-komprimiert eingebettet.
+  3. @huggingface/transformers v4.3.2 — Copyright (c) Joshua Lochner & Hugging Face Inc. (Apache-2.0).
+  4. ONNX Runtime Web v1.31.0 — Copyright (c) Microsoft Corporation (MIT).
+  5. PDF.js — Copyright (c) Mozilla Foundation (Apache-2.0).
+  6. pdf-lib v1.17.1 — Copyright (c) Andrew Dillon (MIT); enthält tslib, Copyright (c) Microsoft Corp. (0BSD/Apache-2.0).
+  7. mammoth.js — Copyright (c) Michael Williamson (BSD-2-Clause).
+  8. SheetJS Community Edition v0.20.3 (xlsx.mjs) — Copyright (c) 2013-present SheetJS LLC (Apache-2.0).
+  9. fflate v0.8.2 — Copyright (c) 2020 Arjun Barrett (MIT).
+  10. zxing-wasm v3.1.9 / zxing-cpp — Copyright (c) Sec-ant & ZXing-C++ Authors (MIT / Apache-2.0).
+-->
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob: data:; style-src 'unsafe-inline'; img-src blob: data:; font-src blob: data:"><title>Tarn · Offline</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:24px 4vw 60px;background:#f3f6f5;color:#173a36;font:15px/1.5 system-ui}nav,header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav,header{justify-content:space-between}header{padding-bottom:18px;border-bottom:1px solid #ceded9}strong{font-size:23px;letter-spacing:-1px}small,p{color:#516964;font-size:14px}h1{font-size:clamp(24px,4vw,36px);letter-spacing:-1px;margin:22px 0 15px}h2{font-size:19px;margin:0}h3{font-size:16px;margin:18px 0 8px}section,dialog{background:white;border:1px solid #d5e0dc;border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 3px 8px #173a3605}button,select,input[type=text]{font:600 14px system-ui;color:#19584d;background:#e8f2ef;border:0;border-radius:9px;padding:10px 14px;cursor:pointer;max-width:100%}button:disabled{opacity:.42;cursor:default}button:hover:enabled{filter:brightness(.93)}.primary{background:#076858;color:white}.chip{padding:6px 11px;font-size:13px;border-radius:999px}.chip.active{background:#076858;color:white}#drop{background:#f4faf8;border:1px dashed #85afa5;padding:20px;border-radius:13px;text-align:center}#drop .row{justify-content:center}#drop p{margin:8px 0 0}textarea{font:15px/1.6 system-ui;display:block;width:100%;border:1px solid #d3e2dd;border-radius:10px;padding:14px;resize:vertical;color:inherit;margin:12px 0;background:#f9fbfa}#list{max-height:180px;overflow:auto;margin:10px 0}#list nav,#filters nav{padding:6px;border-bottom:1px solid #ecf1ee}#list span{overflow-wrap:anywhere;flex:1}#list button{padding:6px 10px}#status{flex:1;min-width:170px}dialog{margin:auto;width:min(760px,95vw);max-height:90vh;color:inherit}dialog::backdrop{background:#112e2c70}#filters input[type=text]{width:46%;font-weight:400;background:#f2f6f5;cursor:text}input{accent-color:#076858}summary{cursor:pointer;padding:8px 0;font-weight:600;color:#19584d}#pick{max-width:min(100%,360px)}#out{min-height:180px}#note{margin:10px 0}#settings nav:first-child{position:sticky;top:-20px;background:white;padding:10px 0;z-index:2}#notice{color:#935105;display:block;margin-bottom:6px}fieldset{border:0;padding:0;margin:0;min-width:0}progress{width:100%;accent-color:#08705c}
+#quick{margin:16px 0 8px;padding:12px 0;border-bottom:1px solid #e1ece9;border-top:1px solid #e1ece9}
+.dot{display:inline-block;width:10px;height:10px;border-radius:4px;margin-right:6px}
+#marked{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;max-height:62vh;overflow:auto;background:#fafcfb;padding:16px;border:1px solid #d5e0dc;border-radius:10px;margin:12px 0}
+#marked mark{color:#102f30;border-radius:3px;padding:2px 2px;cursor:pointer}
+#guide{margin:10px 0}
+#hitBox{margin:10px 0 14px;border:1px solid #dce7e3;border-radius:12px;padding:4px 12px;background:#f8fbfa}
+#hitList{max-height:230px;overflow:auto;display:grid;gap:4px;padding-bottom:8px}
+#hitList label{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:4px 6px;border-radius:7px;cursor:pointer}
+#hitList label:hover{background:#eaf3f0}
+#hitList code{background:#e4efec;padding:1px 6px;border-radius:5px;font-size:12px;color:#0e4f43}
+#hitList .orig{color:#284642;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#screen canvas{display:block;width:100%}#screen.draw canvas{cursor:crosshair;touch-action:none}
+dialog input[type=password]{display:block;width:100%;font-size:16px;padding:12px;border:1px solid #99bcb4;border-radius:8px;margin:6px 0 15px}#recoverFile{max-width:100%;margin-bottom:15px}
+</style>
+<header><div class="row"><strong>◈ Tarn</strong><small>● Offline · German PII &amp; Business</small></div><button id="options">⚙ Einstellungen</button></header>
+<h1>Dokumente anonymisieren</h1>
+<fieldset id="panel">
+<section><div id="drop"><div class="row"><button id="open" class="primary">＋ Dateien wählen</button><button id="folder">Ordner wählen</button></div><p>Oder Dateien hier ablegen · PDF, Bilder, DOCX (inkl. Kopf-/Fußzeilen), XLSX und Text</p></div>
+<input id="files" type="file" multiple hidden><input id="dir" type="file" webkitdirectory multiple hidden>
+<details id="manual"><summary>Text eingeben oder einfügen</summary><textarea spellcheck="false" id="src" rows="4" placeholder="Als eigenes Dokument verarbeiten …"></textarea><button id="sample">Beispiel einsetzen</button></details>
+<div id="quick">
+<nav>
+  <div class="row">
+    <small style="font-weight:600;color:#173a36">Profil:</small>
+    <button type="button" class="chip active" data-preset="standard" id="preStd">Standard · Rechnung &amp; PII</button>
+    <button type="button" class="chip" data-preset="strict" id="preAll">Komplett · inkl. Datum &amp; Beträge</button>
+    <button type="button" class="chip" data-preset="personal" id="prePer">Nur Personen &amp; Kontakte</button>
+  </div>
+  <label><input id="ocrAll" type="checkbox"> OCR auf allen PDF-Seiten erzwingen</label>
+</nav>
+</div>
+<div id="list"></div><nav><small id="status" role="status">Bereit</small><button id="clear">Leeren</button><button id="go" class="primary">Analysieren →</button></nav>
+<progress id="progress" hidden></progress></section>
+<section><nav><h2>Ergebnis</h2><select id="pick" aria-label="Dokument"></select></nav>
+
+<nav id="guide"><label><input type="checkbox" checked id="highlight"> Änderungen farbig zeigen</label><small id="key"></small><button id="edit" hidden>Text bearbeiten</button></nav>
+<div id="marked" hidden></div>
+
+<small>Klick auf ein Feld zeigt das Original (Esc verbirgt es). <b>Umschalt+Klick</b> (oder Rechtsklick) schaltet einen einzelnen Treffer an/aus.</small>
+
+<p id="note"></p><small id="notice"></small>
+
+<details id="hitBox" hidden><summary id="hitSummary">Erkannte Treffer prüfen &amp; einzeln an-/abwählen</summary>
+<div class="row" style="margin:6px 0 8px"><button type="button" id="hitsAll" class="chip">Alle Treffer aktivieren</button><small>Deaktivierte Einzeltreffer bleiben im Dokument sichtbar.</small></div>
+<div id="hitList"></div></details>
+
+<div id="visual" hidden><nav><div class="row"><label><input id="pen" type="checkbox"> Manuell schwärzen</label><button id="undo">Rückgängig</button></div></nav>
+<p>Alle Seiten prüfen. Zum Nachschwärzen ein Rechteck ziehen. Manuelle Rechtecke gelten nur für PDF und Bild, nicht für TXT.</p>
+<div id="screen" style="background:#e2ebe9;padding:12px;max-height:75vh;overflow:auto;margin-bottom:16px;display:grid;gap:14px;grid-template-columns:100%;overflow-anchor:none"></div></div>
+<textarea id="out" rows="9" spellcheck="false" aria-label="Bearbeitete Ausgabe" placeholder="Hier erscheint der bearbeitete Text. Änderungen werden beim Download übernommen." disabled></textarea>
+<nav><div class="row"><button id="single">Datei laden</button><button id="txt">Als TXT</button></div><div class="row"><button id="alltxt">Alle als TXT · ZIP</button><button id="all" class="primary">Alle als ZIP</button></div></nav>
+<p>PDFs und Bilder behalten ihr Seitenbild. PDF-Seiten werden als Bilder ohne Textebene und ohne Metadaten gespeichert. Eingebettete Bilder werden gezielt per Hybrid-OCR geprüft. Office-Dateien werden aus Text neu aufgebaut (DOCX inkl. Kopf- und Fußzeilen).</p></section></fieldset>
+<small>Vor der Weitergabe prüfen. OCR und KI können Daten übersehen. Abgewählte Kategorien oder Einzeltreffer bleiben sichtbar. Alle Daten bleiben lokal im Browser.</small>
+
+<dialog id="vault"><form id="vaultForm"><nav><h2 id="vaultName"></h2><button type="button" id="cancelVault">Abbrechen</button></nav><p id="vaultHelp"></p>
+<input id="recoverFile" type="file" accept=".tarn">
+<label>Passwort<input type="password" id="pwd" autocomplete="off" required minlength="12"></label>
+<label id="againLabel">Passwort wiederholen<input type="password" id="again" autocomplete="off"></label>
+<p role="alert" id="errorVault"></p><button class="primary" id="runVault"></button></form></dialog>
+
+<dialog id="settings"><nav><h2>Einstellungen</h2><button class="primary" id="apply">Fertig</button></nav>
+<p>Änderungen an Filtern und Ersetzungen aktualisieren alle Ergebnisse sofort.</p>
+<label for="mode"><b>Verfahren</b></label> <select id="mode" aria-label="Verfahren"><option value="tag">Anonymisieren · [Name]</option><option value="black">Schwärzen · █████</option><option value="fake">Ersetzen · fiktive Daten</option></select>
+<p id="explain"></p>
+
+<h3>Wiederherstellung</h3>
+<label><input type="checkbox" id="backup"> Verschlüsselte Originale beim Download beilegen</label>
+<p>Der Download enthält dann zusätzlich eine passwortgeschützte .tarn-Datei (AES-256-GCM) im ZIP. Nur die bearbeiteten Dokumente weitergeben.</p>
+<button id="recover">Originale wiederherstellen</button>
+<h3>Codes auf PDFs und Bildern</h3>
+<div class="row"><label><input id="qr" type="checkbox"> QR-Codes schwärzen</label><label><input id="bars" type="checkbox"> Andere Barcodes schwärzen</label></div>
+<p>Erkannte Codes werden immer schwarz abgedeckt. Gedruckte Nummern neben dem Code und TXT-Exporte bitte separat prüfen. <span id="codeInfo" role="status"></span></p>
+<label><input id="force" type="checkbox"> OCR auf jeder PDF-Seite beim nächsten Analysieren</label>
+<p>Zusätzliche Begriffe, z. B. spezielle Projektnamen, je einer pro Zeile. Auch Teiltreffer werden ersetzt.</p><textarea id="extra" rows="2" spellcheck="false"></textarea>
+<nav><b>Filter</b><div><button id="yes" type="button">Alle</button> <button id="no" type="button">Keine</button></div></nav><p>Datum und Geldbetrag sind optional. Mengenangaben mit Einheiten (z. B. 1,00 ST, 12,00 M) werden beim Geldbetrag-Filter automatisch verschont.</p><div id="filters"></div>
+<details style="margin-top:14px"><summary>Lizenzen &amp; eingebettete Open-Source-Komponenten</summary>
+<p>Anwendung lizenziert unter <b>Apache License 2.0</b>. Enthält folgende Open-Source-Modelle und -Bibliotheken:</p>
+<p><b>syntriq/tarn-german-pii-base</b> (Syntriq GmbH, Apache-2.0; Basismodell <b>GeistBERT</b>, MIT) · <b>PP-OCRv6 Small</b> (PaddlePaddle Authors, Apache-2.0 — <i>modifiziert: Zeichensatz auf 1.755 europäische/lateinische Zeichen gekürzt, Softmax entfernt, FP16-Mantissenrundung</i>) · <b>@huggingface/transformers</b> (Apache-2.0) · <b>ONNX Runtime Web</b> (Microsoft, MIT) · <b>PDF.js</b> (Mozilla, Apache-2.0) · <b>pdf-lib</b> (Andrew Dillon, MIT) · <b>mammoth.js</b> (Michael Williamson, BSD-2-Clause) · <b>SheetJS CE 0.20.3</b> (SheetJS LLC, Apache-2.0) · <b>fflate</b> (Arjun Barrett, MIT) · <b>zxing-wasm / zxing-cpp</b> (MIT / Apache-2.0).</p></details></dialog>
+
+<script type="module">
+// ==================== ASSET LOADER (GZIP + BLOB CACHE + RAM RELEASE) ====================
+const blobCache = new Map()
+const urls = new Map()
+
+function decodeBase64(str) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(str)
+  const result = new Uint8Array(Math.ceil(str.length * 3 / 4)); let n = 0
+  for (let i = 0; i < str.length; i += 1048576) {
+    const block = atob(str.slice(i, i + 1048576))
+    for (let j = 0; j < block.length; j++) result[n++] = block.charCodeAt(j)
+  }
+  return result.subarray(0, n)
+}
+
+async function gunzip(u8) {
+  if (u8.length >= 2 && u8[0] === 0x1f && u8[1] === 0x8b && typeof DecompressionStream !== 'undefined') {
+    const stream = new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))
+    return new Uint8Array(await new Response(stream).arrayBuffer())
+  }
+  return u8
+}
+
+function getBlob(name, type = 'application/octet-stream') {
+  if (blobCache.has(name)) return blobCache.get(name)
+  const p = (async () => {
+    const el = document.getElementById('data-' + name)
+    if (!el) throw Error('Fehlende Datei ' + name)
+    const rawStr = el.textContent
+    el.textContent = ''
+    const raw = await gunzip(decodeBase64(rawStr))
+    return new Blob([raw], { type })
+  })()
+  blobCache.set(name, p)
+  return p
+}
+
+async function bytes(name) {
+  const b = await getBlob(name)
+  return new Uint8Array(await b.arrayBuffer())
+}
+
+async function url(name, type = 'text/javascript') {
+  if (!urls.has(name)) {
+    const b = await getBlob(name, type)
+    urls.set(name, URL.createObjectURL(b.type === type ? b : new Blob([b], { type })))
+  }
+  return urls.get(name)
+}
+
+const originalFetch = globalThis.fetch.bind(globalThis)
+globalThis.fetch = async (req, opt) => {
+  const path = String(req.url || req)
+  if (path.startsWith('blob:') || path.startsWith('data:')) return originalFetch(req, opt)
+  const name = path.split('/').pop()
+  const b = await getBlob(name, name.endsWith('.json') ? 'application/json' : 'application/octet-stream')
+  return new Response(b, { headers: { 'Content-Length': String(b.size), 'Content-Type': b.type } })
+}
+
+const $ = id => document.getElementById(id), src = $('src'), say = s => $('status').textContent = s
+let opened = null
+function conceal() {
+  const old = opened; opened = null
+  old?.restore?.()
+}
+function toggleField(key, restore) {
+  const same = opened?.key === key
+  conceal()
+  if (same) return null
+  return opened = { key, restore }
+}
+window.addEventListener('blur', conceal)
+document.addEventListener('keydown', e => { if (e.key === 'Escape') conceal() })
+
+async function inspectField(p, r, id, c) {
+  const entry = toggleField(r)
+  if (!entry) return
+  const img = await createImageBitmap(p.blob)
+  if (id !== rev || opened !== entry || !c.isConnected) { img.close(); return }
+  const x = c.getContext('2d'), a = r.a || 0, cs = Math.cos(a), sn = Math.sin(a)
+  const u = r.w * cs, v = r.h * sn, m = r.w * sn, n = r.h * cs
+  const pad = Math.max(4, c.width / 200)
+  const left = Math.max(0, Math.floor(r.x + Math.min(0, u, -v, u - v) - pad)), top = Math.max(0, Math.floor(r.y + Math.min(0, m, n, m + n) - pad))
+  const saved = x.getImageData(left, top, Math.ceil(Math.abs(u) + Math.abs(v) + 2 * pad + 2), Math.ceil(Math.abs(m) + Math.abs(n) + 2 * pad + 2))
+  entry.restore = () => x.putImageData(saved, left, top)
+  x.save(); x.beginPath(); x.translate(r.x, r.y); x.rotate(a); x.rect(0, 0, r.w, r.h); x.clip(); x.resetTransform(); x.drawImage(img, 0, 0); img.close(); x.restore()
+  x.save(); x.translate(r.x, r.y); x.rotate(a); x.strokeStyle = '#e01439'; x.lineWidth = Math.max(3, c.width / 310); x.strokeRect(0, 0, r.w, r.h); x.restore()
+}
+
+let watcher, lastDoc, rev = 0
+
+// ==================== 2D LAYOUT & COLUMN READING-ORDER ENGINE ====================
+// Reconstructs natural human reading order (2-column header/footer blocks + tab-separated table rows)
+// for BOTH native PDF text items AND OCR word boxes!
+function buildStructuredText(rawWords, pageWidth) {
+  const words = rawWords.filter(w => w.str && w.str.trim())
+  if (!words.length) return { text: '', boxes: [] }
+
+  // 1. Group words into visual horizontal rows (strict transitive Y-band clustering)
+  const sortedByY = words.slice().sort((a, b) => (a.y + a.h * 0.5) - (b.y + b.h * 0.5) || a.x - b.x)
+  const rows = []
+  for (const w of sortedByY) {
+    const yc = w.y + w.h * 0.5
+    let bestRow = null, bestDist = Infinity
+    for (let i = rows.length - 1; i >= Math.max(0, rows.length - 8); i--) {
+      const r = rows[i]
+      const tol = 0.48 * Math.min(w.h, r.hMed)
+      const d = Math.abs(yc - r.yc)
+      if (d <= tol && d < bestDist) { bestDist = d; bestRow = r }
+    }
+    if (bestRow) {
+      bestRow.words.push(w)
+      const n = bestRow.words.length
+      bestRow.yc = (bestRow.yc * (n - 1) + yc) / n
+      bestRow.hMed = (bestRow.hMed * (n - 1) + w.h) / n
+    } else {
+      rows.push({ yc, hMed: w.h, words: [w] })
+    }
+  }
+  rows.sort((a, b) => a.yc - b.yc)
+
+  // 2. Within each row, sort words left-to-right and split at MAJOR column gutters (> 16% pageWidth)
+  //    into phrases/segments, distinguishing 2-column blocks (header/footer) from wide multi-column tables.
+  const majorGutter = Math.max(140, pageWidth * 0.16)
+  const rowSegments = rows.map((r, rIdx) => {
+    r.words.sort((a, b) => a.x - b.x)
+    const segs = []
+    let cur = null
+    for (const w of r.words) {
+      if (!cur) {
+        cur = { x: w.x, y: w.y, right: w.x + w.w, bottom: w.y + w.h, h: w.h, yc: r.yc, words: [w], rowIdx: rIdx }
+      } else {
+        const gap = w.x - cur.right
+        if (gap > majorGutter) {
+          segs.push(cur)
+          cur = { x: w.x, y: w.y, right: w.x + w.w, bottom: w.y + w.h, h: w.h, yc: r.yc, words: [w], rowIdx: rIdx }
+        } else {
+          cur.words.push(w)
+          cur.right = Math.max(cur.right, w.x + w.w)
+          cur.y = Math.min(cur.y, w.y)
+          cur.bottom = Math.max(cur.bottom, w.y + w.h)
+          cur.h = Math.max(cur.h, w.h)
+        }
+      }
+    }
+    if (cur) segs.push(cur)
+    // Mark if this row looks like a table row (>= 3 segments OR spans table numeric columns)
+    const isTwoColSplit = segs.length === 2 && segs[0].right < pageWidth * 0.55 && segs[1].x > pageWidth * 0.52
+    return { segs, isTwoColSplit, yc: r.yc, h: r.hMed }
+  })
+
+  // 3. Chain consecutive two-column regions (e.g. left recipient address vs right invoice metadata,
+  //    or bottom-left court register vs bottom-right bank details) so each column block reads coherently!
+  const outLines = []
+  let i = 0
+  while (i < rowSegments.length) {
+    // Check if a two-column zone starts or continues here:
+    // Rows where all segments cleanly fall into Left (< 0.54 W) or Right (> 0.52 W) without crossing the center gutter!
+    const inSplitZone = (rs) => rs.segs.every(s => s.right <= pageWidth * 0.46 || s.x >= pageWidth * 0.52)
+    if (inSplitZone(rowSegments[i])) {
+      let j = i
+      let leftWithWords = 0, rightWithWords = 0
+      while (j < rowSegments.length && inSplitZone(rowSegments[j])) {
+        if (j > i && rowSegments[j].yc - rowSegments[j - 1].yc > rowSegments[j].h * 3.5) break
+        const L = rowSegments[j].segs.filter(s => s.right <= pageWidth * 0.46)
+        const R = rowSegments[j].segs.filter(s => s.x >= pageWidth * 0.52)
+        if (L.some(s => s.words.some(w => /\p{L}{2,}/u.test(w.str)))) leftWithWords++
+        if (R.some(s => s.words.some(w => /\p{L}{2,}/u.test(w.str)))) rightWithWords++
+        j++
+      }
+      if (leftWithWords >= 1 && rightWithWords >= 1 && j - i >= 2) {
+        const leftLines = [], rightLines = []
+        for (let k = i; k < j; k++) {
+          const L = rowSegments[k].segs.filter(s => s.right <= pageWidth * 0.46)
+          const R = rowSegments[k].segs.filter(s => s.x >= pageWidth * 0.52)
+          if (L.length) leftLines.push(L.flatMap(s => s.words))
+          if (R.length) rightLines.push(R.flatMap(s => s.words))
+        }
+        outLines.push(...leftLines, ...rightLines)
+        i = j
+        continue
+      }
+    }
+    outLines.push(rowSegments[i].segs.flatMap(s => s.words))
+    i++
+  }
+
+  // 4. Assemble final text and exact word boxes (inserting space or tab based on visual X gap)
+  let text = ''
+  const boxes = []
+  for (const lineWords of outLines) {
+    if (!lineWords.length) continue
+    lineWords.sort((a, b) => a.x - b.x)
+    let prevRight = null, prevH = 0
+    for (const w of lineWords) {
+      if (prevRight !== null) {
+        const gap = w.x - prevRight
+        text += gap > Math.max(prevH, w.h) * 1.65 ? '\t' : ' '
+      }
+      const s = text.length
+      text += w.str
+      boxes.push({ s, e: text.length, x: w.x, y: w.y, w: w.w, h: w.h, a: w.a || 0 })
+      prevRight = w.x + w.w
+      prevH = w.h
+    }
+    text += '\n'
+  }
+  return { text: text.trimEnd(), boxes }
+}
+
+// ==================== PARALLEL WEB WORKER POOL (OCR + NER) ====================
+const OCR_WORKER_CODE = `
+let ort, det, rec, chars
+
+function regions(map, W, H) {
+  const { data, dims } = map, w = dims.at(-1), h = dims.at(-2), stack = new Int32Array(w * h), list = []
+  for (let i = 0; i < w * h; i++) {
+    if (!(data[i] > 0.2)) continue
+    let tail = 1, x0 = w, y0 = h, x1 = 0, y1 = 0, sum = data[i], num = 0
+    stack[0] = i; data[i] = 0
+    while (tail) {
+      const j = stack[--tail], x = j % w, y = (j / w) | 0
+      num++
+      if (x < x0) x0 = x; if (x > x1) x1 = x
+      if (y < y0) y0 = y; if (y > y1) y1 = y
+      if (y > 0 && data[j - w] > 0.2) { sum += data[j - w]; data[j - w] = 0; stack[tail++] = j - w }
+      if (y + 1 < h && data[j + w] > 0.2) { sum += data[j + w]; data[j + w] = 0; stack[tail++] = j + w }
+      if (x > 0 && data[j - 1] > 0.2) { sum += data[j - 1]; data[j - 1] = 0; stack[tail++] = j - 1 }
+      if (x + 1 < w && data[j + 1] > 0.2) { sum += data[j + 1]; data[j + 1] = 0; stack[tail++] = j + 1 }
+    }
+    if (sum / num < 0.45 || x1 - x0 < 3 || y1 - y0 < 2) continue
+    const pad = 0.7 * (x1 - x0) * (y1 - y0) / (x1 - x0 + y1 - y0)
+    const l = Math.max(0, x0 - pad), r = Math.min(w, x1 + 1 + pad), top = Math.max(0, y0 - pad), bot = Math.min(h, y1 + 1 + pad)
+    list.push({ x: l * W / w, y: top * H / h, w: (r - l) * W / w, h: (bot - top) * H / h })
+  }
+  return list
+}
+
+function gaps(pixels, stride, width) {
+  const cols = []; let start = -1
+  for (let x = 0; x < width; x++) {
+    let lo = 255, hi = 0
+    for (let y = 4; y < 44; y++) { const v = pixels[(y * stride + x) * 4 + 1]; if (v < lo) lo = v; if (v > hi) hi = v }
+    if (hi - lo < 48) { if (start < 0) start = x }
+    else if (start >= 0) { if (x - start >= 3) cols.push({ mid: (start + x) / 2, size: x - start }); start = -1 }
+  }
+  return cols
+}
+
+self.onmessage = async (ev) => {
+  const msg = ev.data
+  try {
+    if (msg.cmd === 'init') {
+      const rtUrl = URL.createObjectURL(new Blob([msg.blobs.runtime], { type: 'text/javascript' }))
+      const mjsUrl = URL.createObjectURL(new Blob([msg.blobs.ortMjs], { type: 'text/javascript' }))
+      const wasmUrl = URL.createObjectURL(new Blob([msg.blobs.ortWasm], { type: 'application/wasm' }))
+      ort = await import(rtUrl)
+      ort.env.wasm.numThreads = 1
+      ort.env.wasm.wasmPaths = { mjs: mjsUrl, wasm: wasmUrl }
+      const [detBuf, recBuf, charsBuf] = await Promise.all([
+        msg.blobs.det.arrayBuffer(),
+        msg.blobs.rec.arrayBuffer(),
+        msg.blobs.chars.arrayBuffer()
+      ])
+      det = await ort.InferenceSession.create(new Uint8Array(detBuf), { executionProviders: ['wasm'] })
+      rec = await ort.InferenceSession.create(new Uint8Array(recBuf), { executionProviders: ['wasm'] })
+      chars = JSON.parse(new TextDecoder().decode(charsBuf))
+      self.postMessage({ id: msg.id, ok: true })
+      return
+    }
+    if (msg.cmd === 'ocr') {
+      const bmp = await createImageBitmap(msg.imageBlob)
+      const W = bmp.width, H = bmp.height
+      const scale = Math.min(2, 1536 / Math.max(W, H))
+      const dw = Math.max(32, Math.round(W * scale / 32) * 32)
+      const dh = Math.max(32, Math.round(H * scale / 32) * 32)
+      const dc = new OffscreenCanvas(dw, dh)
+      const dctx = dc.getContext('2d', { willReadFrequently: true })
+      dctx.drawImage(bmp, 0, 0, dw, dh)
+      const dn = dw * dh, dp = dctx.getImageData(0, 0, dw, dh).data, dt = new Float32Array(dn * 3)
+      for (let i = 0; i < dn; i++) {
+        dt[i] = (dp[4 * i + 2] / 255 - 0.485) / 0.229
+        dt[dn + i] = (dp[4 * i + 1] / 255 - 0.456) / 0.224
+        dt[2 * dn + i] = (dp[4 * i] / 255 - 0.406) / 0.225
+      }
+      const detMap = (await det.run({ [det.inputNames[0]]: new ort.Tensor('float32', dt, [1, 3, dh, dw]) }))[det.outputNames[0]]
+      let lines = regions(detMap, W, H)
+
+      // EARLY HYBRID FILTER: Skip boxes already covered by native PDF text layer BEFORE running rec.onnx!
+      if (msg.existingBoxes && msg.existingBoxes.length) {
+        const orig = msg.existingBoxes
+        lines = lines.filter(b => {
+          // Check how much of box width is covered by native boxes on the same Y band
+          const matching = orig.filter(n => Math.abs((n.y + n.h * 0.5) - (b.y + b.h * 0.5)) < 0.58 * Math.max(n.h, b.h))
+          if (!matching.length) return true
+          // Sample 5 horizontal points inside b; if any point is uncovered, keep b
+          let coveredPts = 0
+          for (const frac of [0.15, 0.32, 0.5, 0.68, 0.85]) {
+            const px = b.x + b.w * frac
+            if (matching.some(n => px >= n.x - 4 && px <= n.x + n.w + 4)) coveredPts++
+          }
+          return coveredPts < 4
+        })
+      }
+
+      if (!lines.length) {
+        bmp.close()
+        self.postMessage({ id: msg.id, ok: true, words: [], lineCount: 0 })
+        return
+      }
+
+      // Width-bucketed dynamic batching (B <= 8, min width 160)
+      const items = lines.map((b, idx) => {
+        const rawW = Math.min(3200, Math.max(16, Math.ceil(48 * b.w / b.h)))
+        const bucketW = rawW <= 160 ? 160 : rawW <= 320 ? 320 : rawW <= 640 ? Math.ceil(rawW / 64) * 64 : Math.min(3200, Math.ceil(rawW / 128) * 128)
+        return { idx, b, rawW, bucketW }
+      })
+      const byWidth = new Map()
+      for (const it of items) {
+        if (!byWidth.has(it.bucketW)) byWidth.set(it.bucketW, [])
+        byWidth.get(it.bucketW).push(it)
+      }
+
+      const rc = new OffscreenCanvas(320, 48)
+      const rctx = rc.getContext('2d', { willReadFrequently: true })
+      const rawWords = []
+      let done = 0
+
+      for (const [bw, group] of byWidth) {
+        rc.width = bw; rc.height = 48
+        for (let s = 0; s < group.length; s += 8) {
+          const chunk = group.slice(s, s + 8)
+          const B = chunk.length, plane = 48 * bw
+          const tensor = new Float32Array(B * 3 * plane)
+          const pxCache = new Array(B)
+          for (let bi = 0; bi < B; bi++) {
+            const it = chunk[bi]
+            rctx.fillStyle = '#808080'; rctx.fillRect(0, 0, bw, 48)
+            rctx.drawImage(bmp, it.b.x, it.b.y, it.b.w, it.b.h, 0, 0, it.rawW, 48)
+            const px = rctx.getImageData(0, 0, bw, 48).data
+            pxCache[bi] = px
+            const base = bi * 3 * plane
+            for (let i = 0; i < plane; i++) {
+              tensor[base + i] = (px[4 * i + 2] / 255 - 0.5) / 0.5
+              tensor[base + plane + i] = (px[4 * i + 1] / 255 - 0.5) / 0.5
+              tensor[base + 2 * plane + i] = (px[4 * i] / 255 - 0.5) / 0.5
+            }
+          }
+          const out = (await rec.run({ [rec.inputNames[0]]: new ort.Tensor('float32', tensor, [B, 3, 48, bw]) }))[rec.outputNames[0]]
+          const classes = out.dims.at(-1), steps = out.dims.at(-2), d = out.data
+          for (let bi = 0; bi < B; bi++) {
+            const it = chunk[bi], b = it.b, width = it.rawW
+            let last = -1, str = ''
+            const centers = []
+            const bOff = bi * steps * classes
+            for (let j = 0; j < steps; j++) {
+              const idx = bOff + j * classes
+              let best = 0, bestVal = d[idx]
+              for (let k = 1; k < classes; k++) {
+                const v = d[idx + k]
+                if (v > bestVal) { bestVal = v; best = k }
+              }
+              if (best && best !== last) {
+                const ch = chars[best]
+                str += ch
+                for (let z = 0; z < ch.length; z++) centers.push((j + 0.5) * bw / steps)
+              }
+              last = best
+            }
+            const words = [...str.matchAll(/\\S+/gu)]
+            if (!words.length) continue
+            const sp = gaps(pxCache[bi], bw, width)
+            let left = 0
+            for (let k = 0; k < words.length; k++) {
+              const m = words[k]; let right = width
+              if (k + 1 < words.length) {
+                const a = centers[m.index + m[0].length - 1], z = centers[words[k + 1].index], mid = (a + z) / 2
+                const gap = sp.filter(g => g.mid > a - 3 && g.mid < z + 3).sort((u, v) => Math.abs(u.mid - mid) - Math.abs(v.mid - mid) + v.size - u.size)[0]
+                right = Math.max(left, Math.min(width, gap?.mid ?? mid))
+              }
+              rawWords.push({
+                str: m[0],
+                x: b.x + left * b.w / width,
+                y: b.y,
+                w: (right - left) * b.w / width,
+                h: b.h,
+                a: 0
+              })
+              left = right
+            }
+          }
+          done += B
+          self.postMessage({ id: msg.id, progress: true, done, total: lines.length, info: msg.info })
+        }
+      }
+      bmp.close()
+      self.postMessage({ id: msg.id, ok: true, words: rawWords, lineCount: lines.length })
+    }
+  } catch (err) {
+    self.postMessage({ id: msg.id, ok: false, error: err?.message || String(err) })
+  }
+}
+`
+
+const NER_WORKER_CODE = `
+let runNER
+
+self.onmessage = async (ev) => {
+  const msg = ev.data
+  try {
+    if (msg.cmd === 'init') {
+      const files = msg.blobs
+      const origFetch = self.fetch.bind(self)
+      self.fetch = async (req, opt) => {
+        const p = String(req.url || req)
+        if (p.startsWith('blob:') || p.startsWith('data:')) return origFetch(req, opt)
+        const name = p.split('/').pop()
+        const b = files[name]
+        if (!b) throw Error('Worker-Datei fehlt: ' + name)
+        return new Response(b, { headers: { 'Content-Length': String(b.size), 'Content-Type': name.endsWith('.json') ? 'application/json' : 'application/octet-stream' } })
+      }
+      const tfUrl = URL.createObjectURL(new Blob([files['transformers@4.3.2']], { type: 'text/javascript' }))
+      const mjsUrl = URL.createObjectURL(new Blob([files['ort-wasm-simd-threaded.asyncify.mjs']], { type: 'text/javascript' }))
+      const wasmUrl = URL.createObjectURL(new Blob([files['ort-wasm-simd-threaded.asyncify.wasm']], { type: 'application/wasm' }))
+      const { AutoTokenizer, AutoModelForTokenClassification, Tensor, env } = await import(tfUrl)
+      env.useBrowserCache = false
+      env.allowLocalModels = false
+      env.backends.onnx.wasm.numThreads = 1
+      env.backends.onnx.wasm.wasmPaths = { mjs: mjsUrl, wasm: wasmUrl }
+      const modelName = 'syntriq/tarn-german-pii-base'
+      const tok = await AutoTokenizer.from_pretrained(modelName)
+      const net = await AutoModelForTokenClassification.from_pretrained(modelName, { dtype: 'q8' })
+      const [a, b] = tok.encode('')
+      const tensor = v => new Tensor('int64', BigInt64Array.from(v, BigInt), [1, v.length])
+
+      runNER = async (text, reqId) => {
+        const ids = [], pos = [], tags = [], found = []
+        for (const m of text.matchAll(/'s|'t|'ve|'re|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+/gu)) {
+          const piece = m[0], start = m.index + piece.length - piece.trimStart().length
+          for (const id of tok.encode(piece, { add_special_tokens: false })) {
+            ids.push(id); pos.push([start, m.index + piece.trimEnd().length])
+          }
+        }
+        for (let i = 0; i < ids.length; i += 382) {
+          self.postMessage({ id: reqId, progress: Math.round(i / Math.max(1, ids.length) * 100) })
+          const v = [a, ...ids.slice(i, i + 510), b]
+          const { logits: l } = await net({ input_ids: tensor(v), attention_mask: tensor(v.map(() => 1)) })
+          const c = l.dims[2]
+          for (let j = i ? 65 : 1; j < v.length - 1; j++) {
+            let best = 0
+            for (let k = 1; k < c; k++) if (l.data[j * c + k] > l.data[j * c + best]) best = k
+            tags[i + j - 1] = net.config.id2label[best]
+          }
+          if (i + 510 >= ids.length) break
+        }
+        tags.forEach((tag, i) => {
+          if (!tag || tag === 'O') return
+          const [s, e] = pos[i], type = tag.slice(2), last = found.at(-1)
+          if (s >= e) return
+          if (last && (s < last.e || last.type === type && (s === last.e || tag.startsWith('I-') && last.i === i - 1))) {
+            last.e = Math.max(e, last.e); last.i = i
+          } else found.push({ s, e, type, i })
+        })
+        return found
+      }
+      self.postMessage({ id: msg.id, ok: true })
+      return
+    }
+    if (msg.cmd === 'ner') {
+      const hits = await runNER(msg.text, msg.id)
+      self.postMessage({ id: msg.id, ok: true, hits })
+    }
+  } catch (err) {
+    self.postMessage({ id: msg.id, ok: false, error: err?.message || String(err) })
+  }
+}
+`
+
+let nerWorkerPromise = null
+let ocrPoolPromise = null
+let rpcSeq = 1
+
+function callWorker(worker, payload, onProgress) {
+  return new Promise((resolve, reject) => {
+    const id = rpcSeq++
+    const cleanup = () => {
+      worker.removeEventListener('message', handler)
+      worker.removeEventListener('error', errHandler)
+    }
+    const errHandler = (ev) => {
+      cleanup()
+      reject(Error(ev?.message || 'Worker-Ausführungsfehler'))
+    }
+    const handler = (ev) => {
+      const d = ev.data
+      if (d.id !== id) return
+      if (d.progress !== undefined) { onProgress?.(d); return }
+      cleanup()
+      if (d.ok) resolve(d)
+      else reject(Error(d.error || 'Worker-Fehler'))
+    }
+    worker.addEventListener('message', handler)
+    worker.addEventListener('error', errHandler)
+    worker.postMessage({ ...payload, id })
+  })
+}
+
+async function ensureNERWorker() {
+  if (!nerWorkerPromise) {
+    nerWorkerPromise = (async () => {
+      const [tf, ortMjs, ortWasm, cfg, tok, tokCfg, model] = await Promise.all([
+        getBlob('transformers@4.3.2', 'text/javascript'),
+        getBlob('ort-wasm-simd-threaded.asyncify.mjs', 'text/javascript'),
+        getBlob('ort-wasm-simd-threaded.asyncify.wasm', 'application/wasm'),
+        getBlob('config.json', 'application/json'),
+        getBlob('tokenizer.json', 'application/json'),
+        getBlob('tokenizer_config.json', 'application/json'),
+        getBlob('model_quantized.onnx')
+      ])
+      const wUrl = URL.createObjectURL(new Blob([NER_WORKER_CODE], { type: 'text/javascript' }))
+      const w = new Worker(wUrl)
+      await callWorker(w, {
+        cmd: 'init',
+        blobs: {
+          'transformers@4.3.2': tf,
+          'ort-wasm-simd-threaded.asyncify.mjs': ortMjs,
+          'ort-wasm-simd-threaded.asyncify.wasm': ortWasm,
+          'config.json': cfg,
+          'tokenizer.json': tok,
+          'tokenizer_config.json': tokCfg,
+          'model_quantized.onnx': model
+        }
+      })
+      return async (text) => {
+        const res = await callWorker(w, { cmd: 'ner', text }, d => say('KI-Analyse · ' + d.progress + ' %'))
+        return res.hits
+      }
+    })().catch(e => { nerWorkerPromise = null; throw e })
+  }
+  return nerWorkerPromise
+}
+
+async function ensureOCRPool(desiredCount = 1) {
+  const maxWorkers = Math.max(1, Math.min(3, Math.floor((navigator.hardwareConcurrency || 4) / 2), desiredCount))
+  if (!ocrPoolPromise) ocrPoolPromise = []
+  while (ocrPoolPromise.length < maxWorkers) {
+    const idx = ocrPoolPromise.length
+    const p = (async () => {
+      const [runtime, ortMjs, ortWasm, det, rec, chars] = await Promise.all([
+        getBlob('runtime.mjs', 'text/javascript'),
+        getBlob('ort-wasm-simd-threaded.asyncify.mjs', 'text/javascript'),
+        getBlob('ort-wasm-simd-threaded.asyncify.wasm', 'application/wasm'),
+        getBlob('det.onnx'),
+        getBlob('rec.onnx'),
+        getBlob('chars.json', 'application/json')
+      ])
+      const wUrl = URL.createObjectURL(new Blob([OCR_WORKER_CODE], { type: 'text/javascript' }))
+      const w = new Worker(wUrl)
+      await callWorker(w, { cmd: 'init', blobs: { runtime, ortMjs, ortWasm, det, rec, chars } })
+      return w
+    })()
+    ocrPoolPromise.push(p)
+    // Stagger first init slightly so blobs cache cleanly once
+    if (idx === 0) await p
+  }
+  return Promise.all(ocrPoolPromise.slice(0, maxWorkers))
+}
+
+async function runOCRWords(worker, imageBlob, info, existingBoxes = null) {
+  say('PP-OCRv6 · ' + info)
+  const res = await callWorker(
+    worker,
+    { cmd: 'ocr', imageBlob, info, existingBoxes },
+    d => say('PP-OCRv6 · ' + d.info + ' · ' + d.done + ' / ' + d.total)
+  )
+  return res.words
+}
+
+function extractNativeWords(content, v, pdf, ctx) {
+  const rawWords = []
+  for (const item of content.items) {
+    if (!item.str) continue
+    const m = pdf.Util.transform(v.transform, item.transform), a = Math.atan2(m[1], m[0]), h = Math.hypot(m[2], m[3]), style = content.styles[item.fontName] || {}
+    if (item.dir === 'rtl' || style.vertical || (!item.width && item.str.trim())) return null
+    ctx.font = h + 'px ' + (style.fontFamily || 'sans-serif')
+    const measure = t => ctx.measureText(t).width, ratio = item.width * v.scale / (measure(item.str) || 1)
+    for (const match of item.str.matchAll(/\S+/gu)) {
+      const dx = measure(item.str.slice(0, match.index)) * ratio, dy = -h * (style.ascent || 0.85)
+      rawWords.push({
+        str: match[0],
+        x: m[4] + dx * Math.cos(a) - dy * Math.sin(a),
+        y: m[5] + dx * Math.sin(a) + dy * Math.cos(a),
+        w: measure(match[0]) * ratio,
+        h: h * 1.05,
+        a
+      })
+    }
+  }
+  return rawWords
+}
+
+// ==================== BARCODES & QR (ZXing WASM) ====================
+let zx
+function enabledCodes() { return $('qr').checked || $('bars').checked }
+function activeCodes(p) { return (p.codes || []).filter(b => $(b.kind).checked) }
+async function locateCodes(canvas) {
+  if (!zx) {
+    const reader = (await import(await url('zxing.mjs'))).default
+    await reader.prepareZXingModule({ overrides: { wasmBinary: await bytes('zxing.wasm') }, fireImmediately: true })
+    zx = reader
+  }
+  const w = canvas.width, h = canvas.height
+  const image = canvas.getContext('2d').getImageData(0, 0, w, h)
+  const hits = await zx.readBarcodes(image, { tryHarder: true, tryRotate: true, tryInvert: true, maxNumberOfSymbols: 255 })
+  const found = []
+  for (const hit of hits) {
+    if (!hit.isValid) continue
+    const corners = Object.values(hit.position), xs = corners.map(v => v.x), ys = corners.map(v => v.y)
+    const l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys)
+    const qr = /QR/i.test(hit.format), pad = Math.max(4, Math.ceil(Math.max(r - l, b - t) * (qr ? 0.055 : 0.035)))
+    const x = Math.max(0, l - pad), y = Math.max(0, t - pad)
+    found.push({ kind: qr ? 'qr' : 'bars', x, y, w: Math.min(w, r + pad) - x, h: Math.min(h, b + pad) - y })
+  }
+  return found
+}
+function codeSummary(d) {
+  if (!d?.pages || !enabledCodes()) return ''
+  const hits = d.pages.flatMap(activeCodes), n = hits.filter(b => b.kind === 'qr').length
+  return ($('qr').checked ? ' · QR-Codes: ' + n : '') + ($('bars').checked ? ' · Barcodes: ' + (hits.length - n) : '')
+}
+async function changeCodes() {
+  const pages = results.flatMap(d => d.pages || []).filter(p => !p.codes)
+  if (!enabledCodes() || !pages.length) { show(); return }
+  lock(true); $('qr').disabled = $('bars').disabled = true
+  try {
+    for (const [i, p] of pages.entries()) {
+      $('codeInfo').textContent = 'Prüfe Seite ' + (i + 1) + ' / ' + pages.length
+      const img = await createImageBitmap(p.blob), c = document.createElement('canvas')
+      c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); img.close()
+      p.codes = await locateCodes(c); c.width = 0
+    }
+    $('codeInfo').textContent = 'Prüfung abgeschlossen. Treffer stehen in der Vorschau.'
+  } catch (e) {
+    $('qr').checked = $('bars').checked = false
+    $('codeInfo').textContent = 'Codeprüfung fehlgeschlagen. Beide Filter deaktiviert.'
+    say($('codeInfo').textContent)
+  } finally { lock(false); $('qr').disabled = $('bars').disabled = false; show() }
+}
+
+// ==================== DOCUMENT READERS (IMAGE, PDF PARALLEL, DOCX FULL, XLSX, TEXT) ====================
+async function read(f, warnings) {
+  const ext = f.name.split('.').pop().toLowerCase(), buf = await f.arrayBuffer()
+  const head = new Uint8Array(buf, 0, Math.min(16, buf.byteLength)), sig = String.fromCharCode(...head)
+
+  if (/^(png|jpg|jpeg|webp|bmp|gif|avif|jfif)$/.test(ext) || /^(.PNG|\xff\xd8\xff|GIF8|BM|RIFF....WEBP)/s.test(sig)) {
+    f.kind = ['jpg', 'jpeg', 'webp'].includes(ext) ? ext : 'png'
+    const img = await createImageBitmap(f), canvas = document.createElement('canvas')
+    canvas.width = img.width; canvas.height = img.height
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = 'white'; ctx.fillRect(0, 0, img.width, img.height); ctx.drawImage(img, 0, 0); img.close()
+    const blob = await new Promise(ok => canvas.toBlob(ok))
+    const codes = enabledCodes() ? await locateCodes(canvas) : null
+    const W = canvas.width, H = canvas.height; canvas.width = 0
+    const [worker] = await ensureOCRPool(1)
+    const words = await runOCRWords(worker, blob, f.name)
+    const data = buildStructuredText(words, W)
+    if (!data.text.trim()) warnings.push('Bild ohne erkannten Text – unverändert, bitte prüfen.')
+    f.pages = [{ ...data, codes, blob, size: null, ratio: W / H, manual: [] }]
+    return data.text
+  }
+
+  if (ext === 'pdf' || sig.startsWith('%PDF-')) {
+    f.kind = 'pdf'
+    const pdf = await import(await url('pdf.min.mjs'))
+    pdf.GlobalWorkerOptions.workerSrc = await url('pdf.worker.min.mjs')
+    const doc = await pdf.getDocument({ data: buf, isEvalSupported: false }).promise
+    const forced = $('force').checked
+    const pageJobs = []
+    try {
+      for (let i = 1; i <= doc.numPages; i++) {
+        say('Rendere Seite ' + i + ' / ' + doc.numPages)
+        const page = await doc.getPage(i), size = page.getViewport({ scale: 1 })
+        const v = page.getViewport({ scale: Math.min(3, Math.sqrt(12000000 / (size.width * size.height))) })
+        const c = document.createElement('canvas'); c.width = Math.ceil(v.width); c.height = Math.ceil(v.height)
+        const ctx = c.getContext('2d')
+        await page.render({ canvasContext: ctx, viewport: v, annotationMode: pdf.AnnotationMode.ENABLE }).promise
+        const nativeWords = forced ? null : extractNativeWords(await page.getTextContent(), v, pdf, ctx)
+        let mixed = false
+        if (!forced && nativeWords && nativeWords.length) {
+          const ops = await page.getOperatorList()
+          mixed = ops.fnArray.some((op, j) => {
+            const args = ops.argsArray[j]
+            if (op === pdf.OPS.paintImageXObject) return args[1] >= 260 && args[2] >= 36
+            if (op === pdf.OPS.paintInlineImageXObject) return args[0].width >= 260 && args[0].height >= 36
+            return false
+          })
+        }
+        const blob = await new Promise(ok => c.toBlob(ok))
+        if (!blob) throw Error('Seite ' + i + ' zu groß')
+        const codes = enabledCodes() ? await locateCodes(c) : null
+        const W = c.width, H = c.height; c.width = 0
+        page.cleanup()
+        pageJobs.push({ pageNum: i, W, H, size: { width: size.width, height: size.height }, blob, codes, nativeWords, needsOCR: forced || mixed || !nativeWords?.length, mixed })
+      }
+    } finally { await doc.destroy() }
+
+    // Run OCR jobs IN PARALLEL across our OCR worker pool!
+    const ocrTargets = pageJobs.filter(j => j.needsOCR)
+    if (ocrTargets.length) {
+      const workers = await ensureOCRPool(ocrTargets.length)
+      let cursor = 0
+      await Promise.all(workers.map(async (worker) => {
+        while (cursor < ocrTargets.length) {
+          const job = ocrTargets[cursor++]
+          const existing = job.mixed ? job.nativeWords : null
+          job.ocrWords = await runOCRWords(worker, job.blob, 'Seite ' + job.pageNum + ' / ' + pageJobs.length, existing)
+        }
+      }))
+    }
+
+    f.pages = []
+    for (const job of pageJobs) {
+      let allWords = []
+      if (!job.needsOCR) {
+        allWords = job.nativeWords
+      } else if (job.mixed) {
+        allWords = [...job.nativeWords, ...(job.ocrWords || [])]
+        if (job.ocrWords?.length) warnings.push('Seite ' + job.pageNum + ' · Hybrid-OCR hat ' + job.ocrWords.length + ' Wörter aus eingebetteten Grafiken ergänzt.')
+      } else {
+        allWords = job.ocrWords || []
+        if (!allWords.length && job.nativeWords?.length) {
+          allWords = job.nativeWords
+          warnings.push('Seite ' + job.pageNum + ' · OCR ohne Ergebnis, Textebene verwendet.')
+        }
+      }
+      const data = buildStructuredText(allWords, job.W)
+      const offset = f.pages.reduce((n, p) => n + p.text.length + 1, 0)
+      for (const b of data.boxes) { b.s += offset; b.e += offset }
+      if (!data.text.trim()) warnings.push('Seite ' + job.pageNum + ' ohne erkannten Text – unverändert, bitte prüfen.')
+      f.pages.push({ ...data, codes: job.codes, blob: job.blob, size: job.size, ratio: job.W / job.H, manual: [] })
+    }
+    return f.pages.map(p => p.text).join('\n')
+  }
+
+  if (ext === 'docx') {
+    f.kind = 'docx'
+    // Extract headers, body, footers, footnotes & comments via XML + mammoth so letterhead IBAN/VAT/Address never leak!
+    const { unzipSync } = await import(await url('zip.mjs'))
+    const archive = unzipSync(new Uint8Array(buf))
+    const xmlToText = (u8) => {
+      const xml = new TextDecoder('utf-8').decode(u8)
+      return xml
+        .replace(/<w:tab\b[^>]*\/>/g, '\t')
+        .replace(/<w:(?:br|cr)\b[^>]*\/>/g, '\n')
+        .replace(/<\/w:(?:p|tr)>/g, '\n')
+        .replace(/<\/w:tc>/g, '\t')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
+        .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+    }
+    const keys = Object.keys(archive)
+    const headers = keys.filter(k => /^word\/header\d*\.xml$/i.test(k)).sort().map(k => xmlToText(archive[k])).filter(Boolean)
+    const footers = keys.filter(k => /^word\/footer\d*\.xml$/i.test(k)).sort().map(k => xmlToText(archive[k])).filter(Boolean)
+    const extras = keys.filter(k => /^word\/(?:footnotes|endnotes|comments)\.xml$/i.test(k)).sort().map(k => xmlToText(archive[k])).filter(Boolean)
+
+    let bodyText = ''
+    if (archive['word/document.xml']) {
+      if (!window.mammoth) await new Promise((ok, no) => { const a = document.createElement('script'); url('mammoth.browser.min.js').then(u => { a.src = u; a.onload = ok; a.onerror = no; document.head.append(a) }) })
+      bodyText = (await window.mammoth.extractRawText({ arrayBuffer: buf })).value.trim()
+      if (!bodyText) bodyText = xmlToText(archive['word/document.xml'])
+    }
+    const unique = (arr) => [...new Set(arr)]
+    return [...unique(headers), bodyText, ...unique(extras), ...unique(footers)].filter(Boolean).join('\n\n')
+  }
+
+  if (ext === 'xlsx') {
+    const x = await import(await url('xlsx.mjs')), book = x.read(buf)
+    f.kind = 'xlsx'; f.sheets = []
+    return book.SheetNames.map(n => {
+      const rows = x.utils.sheet_to_json(book.Sheets[n], { header: 1, raw: false, defval: '', blankrows: true }).map(row => row.map(v => String(v).replace(/[\r\n\t]/g, ' ')).join('\t'))
+      f.sheets.push(rows.length || 1)
+      return rows.join('\n')
+    }).join('\n')
+  }
+
+  let t
+  if (/^\xff\xfe|^\xfe\xff/.test(sig)) t = new TextDecoder(head[0] === 255 ? 'utf-16le' : 'utf-16be').decode(buf)
+  else try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf) } catch {
+    if (head.includes(0) || sig.startsWith('PK')) throw Error('Binärformat nicht unterstützt')
+    t = new TextDecoder('windows-1252').decode(buf); warnings.push(f.name + ' als Windows-1252 gelesen')
+  }
+  if (['tsv', 'csv'].includes(ext)) f.kind = ext
+  if (/[\x00-\x08\x0e-\x1f]/.test(t)) throw Error('Binärdaten nicht lesbar')
+  return t
+}
+
+// ==================== PII CATEGORIES, CHECKSUMS & DETERMINISTIC GERMAN BUSINESS RULES ====================
+const types = {
+  PERSON: 'Name',
+  COMPANY: 'Firma',
+  ADDRESS: 'Anschrift',
+  EMAIL_ADDRESS: 'E-Mail',
+  PHONE_NUMBER: 'Telefon',
+  CUSTOMER_ID: 'Kundennummer',
+  DOC_ID: 'Belegnummer',
+  IBAN_CODE: 'IBAN',
+  BIC_CODE: 'BIC',
+  DE_VAT_ID: 'USt-ID',
+  DE_TAX_NUMBER: 'Steuernummer',
+  DE_TAX_ID: 'Steuer-ID',
+  DATE_OF_BIRTH: 'Geburtsdatum',
+  CREDIT_CARD: 'Kreditkarte',
+  IP_ADDRESS: 'IP-Adresse',
+  DE_HEALTH_INSURANCE: 'Krankenversicherung',
+  DE_SOCIAL_SECURITY: 'Sozialversicherung',
+  DE_ID_CARD: 'Personalausweis',
+  DE_PASSPORT: 'Reisepass',
+  DE_FUEHRERSCHEIN: 'Führerschein',
+  DE_KFZ: 'Kennzeichen',
+  DE_LANR: 'Arztnummer',
+  DE_BSNR: 'Betriebsstättennummer',
+  DATE: 'Datum',
+  MONEY: 'Geldbetrag',
+  CUSTOM: 'Eigener Begriff'
+}
+
+const shortTags = {
+  PERSON: '[Name]', COMPANY: '[Firma]', ADDRESS: '[Adr.]', EMAIL_ADDRESS: '[E-Mail]', PHONE_NUMBER: '[Tel.]',
+  CUSTOMER_ID: '[Kd-Nr]', DOC_ID: '[Beleg]', IBAN_CODE: '[IBAN]', BIC_CODE: '[BIC]', DE_VAT_ID: '[USt-ID]',
+  DE_TAX_NUMBER: '[St-Nr]', DE_TAX_ID: '[St-ID]', DATE_OF_BIRTH: '[Geb.]', CREDIT_CARD: '[Karte]', IP_ADDRESS: '[IP]',
+  DE_HEALTH_INSURANCE: '[KV-Nr]', DE_SOCIAL_SECURITY: '[SV-Nr]', DE_ID_CARD: '[Ausw.]', DE_PASSPORT: '[Pass]',
+  DE_FUEHRERSCHEIN: '[FS-Nr]', DE_KFZ: '[KFZ]', DE_LANR: '[LANR]', DE_BSNR: '[BSNR]', DATE: '[Datum]', MONEY: '[Betrag]', CUSTOM: '[Begriff]'
+}
+
+const defaults = {
+  DATE: '01.01.2000', MONEY: '0,00 €', PERSON: 'Alex Beispiel {n}', COMPANY: 'Musterfirma {n} GmbH',
+  ADDRESS: 'Musterweg {n}, 00000 Musterstadt', EMAIL_ADDRESS: 'kontakt{n}@example.invalid',
+  PHONE_NUMBER: '+49 000 000{n}', DATE_OF_BIRTH: '01.01.1990', IP_ADDRESS: '192.0.2.{n}',
+  IBAN_CODE: 'DE00 0000 0000 0000 0000 0{n}', BIC_CODE: 'TESTDE00XXX', DE_VAT_ID: 'DE00000000{n}',
+  DE_TAX_NUMBER: '00/000/0000{n}', CUSTOMER_ID: 'KD-000{n}', DOC_ID: 'BEL-000{n}'
+}
+
+const MONTH_MAP = {
+  januar: 1, jan: 1, februar: 2, feb: 2, 'märz': 3, maerz: 3, mrz: 3, april: 4, apr: 4, mai: 5,
+  juni: 6, jun: 6, juli: 7, jul: 7, august: 8, aug: 8, september: 9, sept: 9, sep: 9,
+  oktober: 10, okt: 10, november: 11, nov: 11, dezember: 12, dez: 12
+}
+
+// ISO 7064 Mod 97-10 IBAN checksum verification
+function isValidIBAN(raw) {
+  const clean = raw.replace(/[\s\u00a0\u202f-]+/g, '').toUpperCase()
+  if (clean.length < 15 || clean.length > 34 || !/^[A-Z]{2}\d{2}[A-Z0-9]+$/.test(clean)) return false
+  const moved = clean.slice(4) + clean.slice(0, 4)
+  let rem = 0
+  for (let i = 0; i < moved.length; i++) {
+    const code = moved.charCodeAt(i)
+    const val = code >= 65 ? String(code - 55) : moved[i]
+    for (let j = 0; j < val.length; j++) rem = (rem * 10 + (val.charCodeAt(j) - 48)) % 97
+  }
+  return rem === 1
+}
+
+function refineAndAugmentHits(text, nerHits) {
+  let hits = nerHits.map(h => ({ ...h }))
+
+  // 1. Disambiguate DE_TAX_ID vs DE_TAX_NUMBER (e.g. "29 126 03110" after "Steuer Nr:" is a Finanzamt Steuernummer, not an 11-digit personal Steuer-ID)
+  for (const h of hits) {
+    if (h.type === 'DE_TAX_ID') {
+      const val = text.slice(h.s, h.e).trim()
+      const before = text.slice(Math.max(0, h.s - 40), h.s)
+      const digitsOnly = val.replace(/\D/g, '')
+      if (/Steuer[ -]?Nr|St\.?-?Nr/i.test(before) || val.includes('/') || digitsOnly.length !== 11) {
+        h.type = 'DE_TAX_NUMBER'
+      }
+    }
+  }
+
+  const addSpan = (s, e, type, overrideTypes = null) => {
+    while (s < e && /\s/.test(text[s])) s++
+    while (e > s && /\s/.test(text[e - 1])) e--
+    if (s >= e) return
+    if (overrideTypes) {
+      hits = hits.filter(h => !overrideTypes.includes(h.type) || h.e <= s || h.s >= e)
+    } else if (hits.some(h => h.type === type && h.s <= s && h.e >= e)) {
+      return
+    }
+    hits.push({ s, e, type })
+  }
+
+  // 2. Full RFC-style E-Mail (fixes partial NER spans like "Fa.[E-Mail]" -> full "Fa.Lehmann@t-online.de")
+  for (const m of text.matchAll(/[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+/g)) {
+    addSpan(m.index, m.index + m[0].length, 'EMAIL_ADDRESS', ['EMAIL_ADDRESS', 'PERSON', 'COMPANY'])
+  }
+
+  // 3. International IBAN with Mod-97 checksum + DE fallback
+  for (const m of text.matchAll(/\b[A-Z]{2}[ \t\u00a0\u202f]*\d{2}(?:[ \t\u00a0\u202f-]*[A-Z0-9]){11,30}\b/g)) {
+    // Trim trailing words that accidentally matched uppercase letters on same line
+    const candidate = m[0].replace(/[ \t]+(?:BIC|SWIFT|BLZ|BANK|IBAN|UST|HRA|HRB).*$/i, '')
+    if (isValidIBAN(candidate) || /^DE(?:[ \t\u00a0\u202f-]*\d){20}$/i.test(candidate)) {
+      addSpan(m.index, m.index + candidate.length, 'IBAN_CODE', ['IBAN_CODE', 'DE_TAX_ID', 'DE_TAX_NUMBER', 'PHONE_NUMBER'])
+    }
+  }
+
+  // 4. BIC / SWIFT code (context-verified so product SKUs never false-trigger)
+  for (const m of text.matchAll(/(?:BIC|SWIFT(?:[ -]?Code)?)\s*[:.]?\s*([A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/gi)) {
+    const start = m.index + m[0].lastIndexOf(m[1])
+    addSpan(start, start + m[1].length, 'BIC_CODE', ['BIC_CODE'])
+  }
+
+  // 5. EU / DACH VAT ID (USt-ID: DE123456789, ATU12345678, CHE-123.456.789)
+  for (const m of text.matchAll(/\b(?:DE[ \t]*\d{9}|ATU[ \t]*\d{8}|CHE[- \t]*\d{3}\.\d{3}\.\d{3})\b/g)) {
+    addSpan(m.index, m.index + m[0].length, 'DE_VAT_ID', ['DE_VAT_ID', 'CUSTOMER_ID', 'DE_TAX_ID'])
+  }
+
+  // 6. German Finanzamt Steuernummer (context-verified or standard slash format 12/345/67890)
+  for (const m of text.matchAll(/(?:Steuer[ -]?(?:Nr\.?|nummer)|St\.?-?Nr\.?)\s*[:.]?\s*(\d{2,3}[ \t/-]\d{3}[ \t/-]\d{4,5})\b/gi)) {
+    const start = m.index + m[0].lastIndexOf(m[1])
+    addSpan(start, start + m[1].length, 'DE_TAX_NUMBER', ['DE_TAX_ID', 'DE_TAX_NUMBER', 'PHONE_NUMBER'])
+  }
+  for (const m of text.matchAll(/\b\d{2,3}\/\d{3}\/\d{4,5}\b/g)) {
+    addSpan(m.index, m.index + m[0].length, 'DE_TAX_NUMBER', ['DE_TAX_ID', 'DE_TAX_NUMBER'])
+  }
+
+  // 7. Customer ID (Kundennummer) via label context
+  for (const m of text.matchAll(/(?:Kunden[ -]?(?:Nr\.?|nummer)|Kd\.?-?Nr\.?|Mandanten[ -]?Nr\.?|Mitglieds[ -]?Nr\.?|Debitor(?:en)?[ -]?Nr\.?)\s*[:.]?\s*([A-Z0-9][A-Z0-9./-]{1,20})\b/gi)) {
+    if (/^(?:Datum|Projekt|Beleg|Steuer|Seite)$/i.test(m[1])) continue
+    const start = m.index + m[0].lastIndexOf(m[1])
+    addSpan(start, start + m[1].length, 'CUSTOMER_ID', ['CUSTOMER_ID'])
+  }
+
+  // 8. Document / Case / Project / Invoice / Commercial Register IDs (DOC_ID)
+  for (const m of text.matchAll(/(?:Rechnung(?:s[ -]?(?:Nr\.?|nummer))?|Beleg[ -]?(?:Nr\.?|nummer)|Projekt[ -]?(?:Nr\.?|nummer)|Auftragsbestätigung|Auftrags[ -]?(?:Nr\.?|nummer)|Bestell[ -]?(?:Nr\.?|nummer)|Vertrags[ -]?(?:Nr\.?|nummer)|Vorgangs[ -]?(?:Nr\.?|nummer)|Aktenzeichen)\s*[:.]?\s*([A-Z0-9]*\d[A-Z0-9./-]{2,22})\b/gi)) {
+    const start = m.index + m[0].lastIndexOf(m[1])
+    addSpan(start, start + m[1].length, 'DOC_ID', ['DOC_ID'])
+  }
+  for (const m of text.matchAll(/\b(\d{4,8}\/\d{2,4})\b(?=[ \t]*\((?:\d+\.[ \t]*)?(?:Abschlags|Teil|Schluss)?rechnung)/gi)) {
+    addSpan(m.index, m.index + m[1].length, 'DOC_ID', ['DOC_ID'])
+  }
+  for (const m of text.matchAll(/\bHR[AB](?:[ \t]*\d+)+(?:[ \t]*[A-Z]{1,4})?\b/g)) {
+    addSpan(m.index, m.index + m[0].length, 'DOC_ID', ['DOC_ID'])
+  }
+
+  // 9. German / DACH Company & Organization Names (legal entity forms + banks + register courts)
+  const legalFormRx = /(?:^|[\n\t,;])([ \t]*(?:[A-ZÄÖÜ][\p{L}0-9&.'/-]*[ \t]+(?:-[ \t]+)?){1,7}(?:e\.?[ \t]*K\.?|GmbH(?:[ \t]*&[ \t]*Co\.?[ \t]*KG|[ \t]*&[ \t]*Co\.?[ \t]*OHG)?|UG[ \t]*\(haftungsbeschränkt\)|AG|KG|OHG|GbR|PartG(?:[ \t]*mbB)?|e\.?[ \t]*V\.?|eG|SE))(?![\p{L}\d])/gmu
+  for (const m of text.matchAll(legalFormRx)) {
+    const seg = m[1]
+    const trimmed = seg.trim()
+    // Avoid matching legal statute references or pure technical lines
+    if (/^(?:Gemäß|Seit|Nach|Laut|Bitte)\b/i.test(trimmed)) continue
+    const start = m.index + m[0].lastIndexOf(seg)
+    addSpan(start, start + seg.length, 'COMPANY', ['COMPANY'])
+  }
+  for (const m of text.matchAll(/\b(?:Sparkasse|Volksbank|Raiffeisenbank|VR[ \t-]+Bank|Commerzbank|Deutsche[ \t]+Bank|Postbank|Kreissparkasse|Förde[ \t]+Sparkasse|Amtsgericht)[ \t]+[A-ZÄÖÜ][\p{L}0-9 .&'-]{2,60}?(?=[,\n\t]|$)/gmu)) {
+    addSpan(m.index, m.index + m[0].length, 'COMPANY', ['COMPANY'])
+  }
+  // Owner person name inside sole proprietorship ("... Vorname Nachname e.K." or "Inh. Vorname Nachname") for Personal-only preset
+  for (const m of text.matchAll(/\b([A-ZÄÖÜ][\p{Ll}]{2,}[ \t]+[A-ZÄÖÜ][\p{Ll}-]{2,})(?=[ \t]+e\.?[ \t]*K\.?\b)/gu)) {
+    addSpan(m.index, m.index + m[1].length, 'PERSON')
+  }
+  for (const m of text.matchAll(/\bInh(?:aber)?\.?[ \t]*:?[ \t]*([A-ZÄÖÜ][\p{Ll}]{2,}[ \t]+[A-ZÄÖÜ][\p{Ll}-]{2,})\b/gu)) {
+    const start = m.index + m[0].lastIndexOf(m[1])
+    addSpan(start, start + m[1].length, 'PERSON')
+  }
+
+  // 10. Dates (with fixed German month-name mapping 1..12)
+  for (const m of text.matchAll(/(?<![\p{L}\d])(?:(\d{1,2})[ \u00a0]*([./-])[ \u00a0]*(\d{1,2})[ \u00a0]*\2[ \u00a0]*(\d{4}|\d{2})|(\d{4})[-/](\d{1,2})[-/](\d{1,2})|(\d{1,2})\.?[ \u00a0]+(Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Jan|Feb|Mrz|Apr|Jun|Jul|Aug|Sept?|Okt|Nov|Dez)\.?[ \u00a0]+(\d{4}))(?!\d)/giu)) {
+    const day = +(m[1] || m[7] || m[8])
+    const month = m[9] ? (MONTH_MAP[m[9].toLowerCase()] || 0) : +(m[3] || m[6] || 0)
+    const year = +(m[4] || m[5] || m[10])
+    if (month > 0 && month <= 12 && day > 0 && day <= new Date(year < 100 ? year + 2000 : year, month, 0).getDate()) {
+      // Do not overwrite DOB if NER tagged it as DATE_OF_BIRTH
+      if (!hits.some(h => h.type === 'DATE_OF_BIRTH' && h.s < m.index + m[0].length && h.e > m.index)) {
+        addSpan(m.index, m.index + m[0].length, 'DATE')
+      }
+    }
+  }
+
+  // 11. Money amounts (FIXED: never merge across spaces like "21 800,00", and never match quantities followed by ST, M, SET, KA, Ltr., bar, kW, etc.!)
+  const unit = '(?:€|EUR(?:O)?|USD|CHF|GBP|£|[$])'
+  const gap = '[ \\u00a0\\u202f]*'
+  const numStrict = '(?:\\d{1,3}(?:[.’\'\\u00a0\\u202f]\\d{3})+|\\d+)'
+  const dec = '(?:,\\d{2}|\\.\\d{2}|,[-–])'
+  const sign = '[+−-]?'
+  const nonMoneyUnits = '(?:%|‰|Prozent\\b|ST\\b|Stk\\.?\\b|Stück\\b|SET\\b|KA\\b|PA\\b|Psch\\.?\\b|M\\b|m\\b|mtr\\.?\\b|mm\\b|cm\\b|km\\b|m²|m³|kg\\b|g\\b|t\\b|l\\b|Ltr\\.?\\b|Liter\\b|bar\\b|kW\\b|W\\b|V\\b|A\\b|Hz\\b|Grad\\b|Std\\.?\\b)'
+  const moneyRx = new RegExp('(?<![\\p{L}\\d.,/])(?:' + unit + gap + sign + numStrict + dec + '?|' + sign + numStrict + dec + '?' + gap + unit + '|' + sign + numStrict + dec + ')(?![\\p{L}\\d/]|[.,]\\d|' + gap + nonMoneyUnits + ')', 'gu')
+
+  for (const m of text.matchAll(moneyRx)) {
+    const s = m.index, e = s + m[0].length
+    if (hits.some(h => h.s < e && h.e > s)) continue
+    const before = text.slice(Math.max(0, s - 32), s)
+    if (/^[\d.,]+$/.test(m[0]) && /(?:Artikel(?:nummer|nr\.?)?|Art\.?-?Nr\.?|Rechnungsnummer|Kundennummer|Beleg|Projekt|Typ|Serie|DN|SDR|VDI)\s*:?\s*$/i.test(before)) continue
+    addSpan(s, e, 'MONEY')
+  }
+
+  // 12. Merge consecutive multi-line ADDRESS or logo PERSON spans so pseudonymization ("fake") treats a 2-line address as ONE address!
+  hits.sort((a, b) => a.s - b.s || b.e - a.e)
+  const consolidated = []
+  for (const h of hits) {
+    const prev = consolidated.at(-1)
+    if (prev && prev.type === h.type && (h.type === 'ADDRESS' || h.type === 'PERSON')) {
+      const between = text.slice(prev.e, h.s)
+      if (/^[ \t]*\n[ \t]*$/.test(between)) {
+        // Merge 2-line street + postal/city address (or 2-line logo first + last name)
+        const secondText = text.slice(h.s, h.e).trim()
+        if (h.type === 'ADDRESS' && /^\d{5}\s+\p{L}/u.test(secondText)) {
+          prev.e = h.e
+          continue
+        }
+      }
+    }
+    consolidated.push(h)
+  }
+
+  return consolidated
+}
+
+// ==================== UI STATE, PRESETS, INTERACTIVE PER-HIT TOGGLE & RENDERING ====================
+let queue = [], results = [], current = () => results[+$('pick').value], locked = false
+function button(label, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; return b }
+
+for (const [k, v] of Object.entries(types)) {
+  const line = document.createElement('nav'), l = document.createElement('label'), c = document.createElement('input'), r = document.createElement('input')
+  c.type = 'checkbox'; c.checked = k !== 'DATE' && k !== 'MONEY'; c.id = 'c' + k
+  r.id = 'r' + k; r.type = 'text'; r.placeholder = defaults[k] || v + ' {n}'; r.setAttribute('aria-label', 'Ersatz für ' + v)
+  l.append(c, ' ' + v); line.append(l, r); $('filters').append(line)
+}
+
+const PRESETS = {
+  standard: k => k !== 'DATE' && k !== 'MONEY',
+  strict: () => true,
+  personal: k => ['PERSON', 'ADDRESS', 'EMAIL_ADDRESS', 'PHONE_NUMBER', 'DATE_OF_BIRTH', 'CUSTOM'].includes(k)
+}
+function applyPreset(name) {
+  const fn = PRESETS[name]; if (!fn) return
+  for (const k in types) $('c' + k).checked = fn(k)
+  syncPresetChips()
+  refresh()
+}
+function syncPresetChips() {
+  for (const btn of document.querySelectorAll('[data-preset]')) {
+    const fn = PRESETS[btn.dataset.preset]
+    const match = Object.keys(types).every(k => $('c' + k).checked === fn(k))
+    btn.classList.toggle('active', match)
+  }
+}
+for (const btn of document.querySelectorAll('[data-preset]')) btn.onclick = () => applyPreset(btn.dataset.preset)
+
+const palette = { tag: ['#087592', '#bdeefa', 'Anonymisiert'], black: ['#e27605', '#ffe2ad', 'Geschwärzt'], fake: ['#7740c8', '#e6d6ff', 'Ersetzt'] }
+$('ocrAll').onchange = () => $('force').checked = $('ocrAll').checked
+$('force').onchange = () => $('ocrAll').checked = $('force').checked
+$('highlight').onchange = () => { preview(); textPreview() }
+$('edit').onclick = () => { const d = current(); d.editing = !d.editing; textPreview(); if (d.editing) $('out').focus() }
+
+function hitKey(h) { return h.s + ':' + h.e + ':' + h.type }
+function toggleSingleHit(d, h) {
+  d.excluded ??= new Set()
+  const k = h.key || hitKey(h)
+  if (d.excluded.has(k)) d.excluded.delete(k)
+  else d.excluded.add(k)
+  rebuildDocOutput(d)
+  show()
+}
+$('hitsAll').onclick = () => {
+  const d = current(); if (!d) return
+  d.excluded?.clear()
+  rebuildDocOutput(d)
+  show()
+}
+
+function renderHitList() {
+  const d = current(), box = $('hitBox'), list = $('hitList')
+  if (!d || !d.candidates?.length) { box.hidden = true; list.replaceChildren(); return }
+  box.hidden = false
+  const activeCount = d.changes.length, totalCount = d.candidates.length
+  $('hitSummary').textContent = `Erkannte Treffer prüfen & einzeln an-/abwählen (${activeCount} aktiv von ${totalCount})`
+  list.replaceChildren()
+  for (const h of d.candidates) {
+    const row = document.createElement('label')
+    const cb = document.createElement('input')
+    cb.type = 'checkbox'
+    cb.checked = !d.excluded?.has(h.key)
+    cb.onchange = () => toggleSingleHit(d, h)
+    const badge = document.createElement('code')
+    badge.textContent = types[h.type]
+    const orig = document.createElement('span')
+    orig.className = 'orig'
+    orig.textContent = d.text.slice(h.s, h.e).replace(/\s+/g, ' ')
+    row.append(cb, badge, orig)
+    list.append(row)
+  }
+}
+
+function textPreview() {
+  conceal()
+  const d = current(), guide = $('key')
+  guide.replaceChildren()
+  if ($('highlight').checked) {
+    for (const [tone, title] of [['#00845e', 'Bearbeitet'], ['#e01439', 'Original']]) {
+      const sw = document.createElement('span'); sw.className = 'dot'; sw.style.background = tone; guide.append(sw, title + '   ')
+    }
+    guide.append(' · Nur Vorschau')
+  }
+  $('edit').hidden = !d || !!d.pages
+  $('edit').textContent = d?.editing ? 'Vorschau' : 'Text bearbeiten'
+  $('marked').hidden = !d || !!d.pages || !!d.editing
+  $('out').style.display = !d || (!d.pages && d.editing) ? 'block' : 'none'
+  const area = $('marked'); area.replaceChildren()
+  if (area.hidden) return
+  if (d.edited) { area.textContent = d.output; guide.textContent = 'Manuell bearbeiteter Text · Markierungen aus'; return }
+  let p = 0
+  for (const h of d.candidates || []) {
+    const isExcluded = d.excluded?.has(h.key)
+    const m = document.createElement('mark')
+    function setMark(on) {
+      if (isExcluded) {
+        m.textContent = d.text.slice(h.s, h.e)
+        m.style.background = 'transparent'
+        m.style.outline = $('highlight').checked ? '1px dashed #8c9e99' : 'none'
+        m.style.opacity = '0.75'
+        m.title = types[h.type] + ' (ausgeschlossen) · Umschalt+Klick zum Aktivieren'
+        return
+      }
+      m.style.opacity = '1'
+      m.textContent = on ? d.text.slice(h.s, h.e) : h.value
+      m.style.background = on ? '#ffe2e7' : $('highlight').checked ? '#d5f7e6' : 'transparent'
+      m.style.outline = on ? '2px solid #e01439' : $('highlight').checked ? '1px solid #00845e' : 'none'
+      m.title = on ? 'Original · Klick zum Verbergen · Umschalt+Klick zum Ausschließen' : types[h.type] + ' · Klick für Original · Umschalt+Klick zum Ausschließen'
+      m.setAttribute('aria-pressed', String(on))
+    }
+    setMark(false); m.tabIndex = 0; m.setAttribute('role', 'button')
+    m.onclick = (e) => {
+      if (e.shiftKey) { e.preventDefault(); toggleSingleHit(d, h); return }
+      if (!isExcluded && toggleField(m, () => setMark(false))) setMark(true)
+    }
+    m.oncontextmenu = (e) => { e.preventDefault(); toggleSingleHit(d, h) }
+    m.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); m.click() } }
+    area.append(d.text.slice(p, h.s), m, isExcluded ? '' : d.text.slice(h.s, h.e).replace(/[^\n\t]/g, ''))
+    p = h.e
+  }
+  area.append(d.text.slice(p))
+}
+
+let globalFakeMaps = {}
+
+function rebuildDocOutput(d) {
+  const mode = $('mode').value
+  d.excluded ??= new Set()
+  d.black = mode === 'black'
+  d.changes = []
+  let p = 0, t = ''
+  for (const c of d.candidates) {
+    if (d.excluded.has(c.key)) continue
+    d.changes.push(c)
+    t += d.text.slice(p, c.s) + c.value + d.text.slice(c.s, c.e).replace(/[^\n\t]/g, '')
+    p = c.e
+  }
+  d.output = t + d.text.slice(p)
+  d.count = d.changes.length
+  d.edited = false
+}
+
+function refresh() {
+  const mode = $('mode').value
+  syncPresetChips()
+  $('explain').textContent = {
+    tag: 'Jeder Treffer wird durch seine Kategorie in Klammern ersetzt.',
+    black: 'Jeder Treffer wird durch schwarze Balken bzw. fünf Blöcke ersetzt.',
+    fake: 'Konsistente Pseudonymisierung über alle geladenen Dateien: gleiche Originalwerte erhalten denselben fiktiven Ersatz.'
+  }[mode]
+  for (const k in types) $('r' + k).hidden = mode !== 'fake'
+  globalFakeMaps = {}
+  const priority = { IBAN_CODE: 9, DE_VAT_ID: 9, EMAIL_ADDRESS: 9, BIC_CODE: 8, DE_TAX_ID: 8, DE_TAX_NUMBER: 8, CUSTOMER_ID: 7, DOC_ID: 7, COMPANY: 6, PERSON: 6, ADDRESS: 6, PHONE_NUMBER: 6 }
+
+  for (const d of results) {
+    const hits = d.hits.filter(h => $('c' + h.type)?.checked)
+    if ($('cCUSTOM').checked) {
+      for (const word of $('extra').value.split('\n').map(w => w.trim()).filter(Boolean)) {
+        for (const m of d.text.matchAll(new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'))) {
+          hits.push({ s: m.index, e: m.index + m[0].length, type: 'CUSTOM' })
+        }
+      }
+    }
+    const merged = []
+    for (const h of hits.sort((a, b) => a.s - b.s || (b.e - b.s) - (a.e - a.s) || (priority[b.type] || 1) - (priority[a.type] || 1))) {
+      const z = merged.at(-1)
+      if (z && h.s < z.e) {
+        if ((h.e - h.s) > (z.e - z.s) && (priority[h.type] || 1) >= (priority[z.type] || 1)) z.type = h.type
+        z.e = Math.max(z.e, h.e)
+      } else merged.push({ ...h })
+    }
+    d.candidates = merged.map(({ s, e, type: k }) => {
+      const normKey = d.text.slice(s, e).trim().replace(/\s+/g, ' ').toLowerCase()
+      const map = globalFakeMaps[k] ??= new Map()
+      if (!map.has(normKey)) map.set(normKey, map.size + 1)
+      const r = $('r' + k)
+      const value = mode === 'black' ? '█████' : mode === 'tag' ? '[' + types[k] + ']' : (r.value || r.placeholder).replaceAll('{n}', String(map.get(normKey)))
+      const shortValue = mode === 'tag' ? (shortTags[k] || value) : value
+      return { s, e, value, shortValue, type: k, key: s + ':' + e + ':' + k }
+    })
+    rebuildDocOutput(d)
+  }
+  show()
+}
+
+$('options').addEventListener('click', conceal); $('options').onclick = () => $('settings').showModal()
+$('apply').onclick = () => $('settings').close()
+let extraTimer
+$('settings').oninput = e => {
+  if (['qr', 'bars'].includes(e.target.id)) { changeCodes(); return }
+  if (['force', 'backup'].includes(e.target.id)) return
+  if (e.target.id === 'extra') { clearTimeout(extraTimer); extraTimer = setTimeout(refresh, 140); return }
+  refresh()
+}
+for (const id of ['yes', 'no']) $(id).onclick = () => { for (const k in types) $('c' + k).checked = id === 'yes'; refresh() }
+
+function show() {
+  preview(); textPreview(); renderHitList()
+  const d = current()
+  $('out').disabled = !d; $('out').value = d?.output ?? ''
+  const excl = d?.excluded?.size ? ` (${d.excluded.size} ausgenommen)` : ''
+  $('note').textContent = d ? d.count + ' Treffer' + excl + codeSummary(d) + (d.edited ? ' · manuell bearbeitet' : '') : ''
+  $('notice').textContent = d?.warning || ''
+  $('single').textContent = d ? d.ext.toUpperCase() + ' herunterladen' : 'Datei laden'
+  for (const id of ['single', 'txt', 'pick']) $(id).disabled = !d
+  for (const id of ['all', 'alltxt']) $(id).disabled = results.length < 2
+  $('go').disabled = !queue.length && !src.value.trim()
+}
+$('out').oninput = () => { const d = current(); d.output = $('out').value; d.edited = true; $('note').textContent = d.count + ' Treffer · manuell bearbeitet' }
+$('pick').onchange = show
+
+function draw() {
+  $('list').replaceChildren()
+  queue.forEach((f, i) => {
+    const n = document.createElement('nav'), a = document.createElement('span'); a.textContent = f.webkitRelativePath || f.name
+    const small = document.createElement('small'); small.textContent = f.state || Math.ceil(f.size / 1024) + ' KB'
+    n.append(a, small, button('Entfernen', () => { queue.splice(i, 1); reset() })); $('list').append(n)
+  })
+}
+function reset() { for (const f of queue) delete f.pages; results = []; $('pick').replaceChildren(); queue.forEach(f => f.state = ''); draw(); show(); say(queue.length ? queue.length + ' Dateien bereit' : 'Bereit') }
+function add(files) { if (!locked) { queue.push(...files); reset() } }
+for (const [id, input] of [['open', 'files'], ['folder', 'dir']]) { $(id).onclick = () => $(input).click(); $(input).onchange = e => { add(e.target.files); e.target.value = '' } }
+$('drop').ondragover = e => e.preventDefault()
+$('drop').ondrop = e => { e.preventDefault(); add(e.dataTransfer.files) }
+src.oninput = reset
+$('sample').onclick = () => { src.value = 'Rechnung 2026-0412 · Nordlicht Haustechnik GmbH, Industriestraße 18, 24106 Kiel · USt-ID: DE123456789 · Frau Lena Schubert, Lindenallee 14, 04109 Leipzig · Kunden-Nr.: 40815 · E-Mail: lena.schubert@example.org · IBAN: DE89 3704 0044 0532 0130 00 · BIC: COBADEFFXXX'; reset() }
+$('clear').onclick = () => { queue = []; src.value = ''; reset() }
+function lock(v) { locked = $('panel').disabled = $('options').disabled = v; $('progress').hidden = !v }
+
+$('go').onclick = async () => {
+  reset(); lock(true)
+  const tStart = performance.now()
+  const list = [...queue]; if (src.value.trim()) list.push(new File([src.value], 'Eingabe.txt'))
+  try {
+    say('Modelle & Worker werden parallel gestartet …')
+    // Start NER Worker initialization IN PARALLEL while reading/rendering/OCRing the document!
+    const nerReadyPromise = ensureNERWorker()
+    for (const [i, f] of list.entries()) {
+      $('progress').value = i / list.length; say((i + 1) + ' / ' + list.length + ' · ' + f.name)
+      const warnings = []
+      try {
+        const text = await read(f, warnings)
+        if (!text.trim() && !f.pages) throw Error('Kein lesbarer Text')
+        const engine = await nerReadyPromise
+        const rawHits = text.trim() ? await engine(text) : []
+        const hits = refineAndAugmentHits(text, rawHits)
+        const ext = f.kind || 'txt'
+        results.push({ source: f, pages: f.pages, text, hits, ext, warning: warnings.join(' · '), sheets: f.sheets, excluded: new Set() })
+        $('pick').add(new Option(f.webkitRelativePath || f.name, results.length - 1))
+        $('pick').value = results.length - 1
+        refresh()
+        f.state = '✓ ' + ext.toUpperCase()
+      } catch (e) { f.state = 'Fehler · ' + (e.message || 'Format nicht lesbar').slice(0, 100) }
+      draw()
+    }
+    const secs = ((performance.now() - tStart) / 1000).toFixed(1).replace('.', ',')
+    say(`${results.length} von ${list.length} verarbeitet in ${secs} s · Lokal im Browser`)
+  } catch (e) { say('Analyse fehlgeschlagen · ' + e.message) } finally { lock(false); show() }
+}
+refresh()
+
+// ==================== EXPORT & VISUAL CANVAS PAINTING ====================
+const enc = s => new TextEncoder().encode(s)
+async function word(text) {
+  const { zipSync } = await import(await url('zip.mjs'))
+  const xml = text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).split('\n').map(l => '<w:p><w:r><w:t xml:space="preserve">' + l.replaceAll('\t', '</w:t><w:tab/><w:t xml:space="preserve">') + '</w:t></w:r></w:p>').join('')
+  return zipSync({
+    '[Content_Types].xml': enc('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
+    '_rels/.rels': enc('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
+    'word/document.xml': enc('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + xml + '</w:body></w:document>')
+  })
+}
+
+async function painted(d, page, decorate = false) {
+  const img = await createImageBitmap(page.blob), c = document.createElement('canvas')
+  c.width = img.width; c.height = img.height
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0); img.close()
+  const labels = [], frames = [], excludedFrames = []
+
+  const collectRuns = (hit) => {
+    const runs = []
+    for (let k = 0; k < page.boxes.length; k++) {
+      const b = page.boxes[k]
+      if (b.e <= hit.s || b.s >= hit.e) continue
+      const r = runs.at(-1)
+      if (r && Math.abs(r.a - b.a) < 0.01 && Math.abs(r.a) < 0.01 && Math.abs(r.y + r.h / 2 - b.y - b.h / 2) < r.h * 0.55 && b.x >= r.x && b.x - r.x - r.w < r.h * 2) {
+        r.w = Math.max(r.w, b.x + b.w - r.x); const top = Math.min(r.y, b.y); r.h = Math.max(r.y + r.h, b.y + b.h) - top; r.y = top
+      } else runs.push({ ...b })
+    }
+    return runs
+  }
+
+  for (const cand of (d.candidates || [])) {
+    const isExcl = d.excluded?.has(cand.key)
+    const runs = collectRuns(cand)
+    if (!runs.length) continue
+    if (isExcl) {
+      for (const r of runs) excludedFrames.push({ ...r, title: types[cand.type] + ' (ausgenommen)', original: d.text.slice(cand.s, cand.e), hitRef: cand, excluded: true })
+      continue
+    }
+    for (const [i, r] of runs.entries()) {
+      frames.push({ ...r, title: types[cand.type], original: d.text.slice(cand.s, cand.e), hitRef: cand })
+      const padX = Math.max(2, r.h * 0.06), padY = Math.max(1, r.h * 0.03)
+      x.save(); x.translate(r.x, r.y); x.rotate(r.a)
+      x.fillStyle = d.black ? '#000' : '#fff'; x.fillRect(-padX, -padY, r.w + 2 * padX, r.h + 2 * padY)
+      x.restore()
+      if (!i && !d.black) labels.push({ ...r, value: cand.value, shortValue: cand.shortValue })
+    }
+  }
+
+  // Readable, non-squashed replacement text rendering!
+  for (const r of labels) {
+    x.save(); x.translate(r.x, r.y); x.rotate(r.a)
+    x.fillStyle = '#141b20'; x.textBaseline = 'middle'
+    let fontSize = r.h * 0.78
+    x.font = '600 ' + fontSize + 'px system-ui, Arial, sans-serif'
+    let labelText = r.value
+    if (x.measureText(labelText).width > r.w * 1.08 && r.shortValue) labelText = r.shortValue
+    const measured = x.measureText(labelText).width
+    if (measured > r.w && measured > 0) {
+      fontSize = Math.max(r.h * 0.48, fontSize * (r.w / measured))
+      x.font = '600 ' + fontSize + 'px system-ui, Arial, sans-serif'
+    }
+    x.fillText(labelText, 0, r.h * 0.52, r.w)
+    x.restore()
+  }
+
+  x.fillStyle = 'black'
+  for (const b of activeCodes(page)) x.fillRect(b.x, b.y, b.w, b.h)
+  for (const b of page.manual) x.fillRect(...b)
+
+  c.fields = [
+    ...excludedFrames,
+    ...frames,
+    ...activeCodes(page).map(b => ({ ...b, title: b.kind === 'qr' ? 'QR-Code' : 'Barcode' })),
+    ...page.manual.map(([ax, ay, w, h]) => ({ x: ax, y: ay, w, h, title: 'Manuelle Schwärzung' }))
+  ]
+
+  if (decorate) {
+    const drawFrame = (r, stroke, dashed = false) => {
+      x.save(); x.translate(r.x, r.y); x.rotate(r.a || 0)
+      x.strokeStyle = stroke; x.lineWidth = Math.max(2, c.width / 460)
+      if (dashed) x.setLineDash([6, 4])
+      else { x.fillStyle = stroke + '24'; x.fillRect(0, 0, r.w, r.h) }
+      x.strokeRect(0, 0, r.w, r.h); x.restore()
+    }
+    for (const r of excludedFrames) drawFrame(r, '#7f948f', true)
+    for (const r of frames) drawFrame(r, '#00845e', false)
+    for (const b of activeCodes(page)) drawFrame(b, '#e27605', false)
+    for (const [ax, ay, w, h] of page.manual) drawFrame({ x: ax, y: ay, w, h }, '#cf2260', false)
+  }
+  return c
+}
+
+async function render(d, ext) {
+  const pdf = ext === 'pdf' ? await (await import(await url('pdf.mjs'))).PDFDocument.create() : null
+  for (const page of d.pages) {
+    const c = await painted(d, page, false)
+    const b = await new Promise(ok => c.toBlob(ok, ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'webp' ? 'image/webp' : 'image/png', 0.95))
+    if (!b) throw Error('Seite konnte nicht gespeichert werden')
+    const raw = new Uint8Array(await b.arrayBuffer()); c.width = 0
+    if (!pdf) return raw
+    const image = await pdf.embedPng(raw), { width, height } = page.size
+    pdf.addPage([width, height]).drawImage(image, { width, height })
+  }
+  return pdf.save()
+}
+
+function preview() {
+  conceal()
+  const id = ++rev, d = current(), pages = d?.pages, root = $('screen')
+  watcher?.disconnect()
+  const top = d === lastDoc ? root.scrollTop : 0; lastDoc = d
+  $('visual').hidden = !pages; $('out').readOnly = !!pages
+  root.replaceChildren()
+  if (!pages) return
+  $('out').style.display = 'none'
+  d.history ??= []
+  $('undo').disabled = !d.history.length
+  watcher = new IntersectionObserver(entries => {
+    for (const { target: slot, isIntersecting } of entries) {
+      slot.active = isIntersecting
+      if (isIntersecting) slot.paint()
+      else { if (opened && slot.firstChild?.fields?.includes(opened.key)) conceal(); slot.replaceChildren() }
+    }
+  }, { root, rootMargin: '900px 0px' })
+
+  for (const p of pages) {
+    const slot = document.createElement('div')
+    slot.style.cssText = 'position:relative;background:white;aspect-ratio:' + p.ratio
+    root.append(slot)
+    slot.paint = async () => {
+      if (slot.loading || id !== rev) return
+      slot.loading = true
+      try {
+        const c = await painted(d, p, $('highlight').checked)
+        if (id !== rev || !slot.active) return
+        let drag; const rect = document.createElement('div')
+        rect.style.cssText = 'position:absolute;background:#000b;pointer-events:none'
+        rect.hidden = true; slot.replaceChildren(c, rect)
+        const point = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height] }
+
+        c.onclick = e => {
+          if (locked || $('pen').checked) return
+          const r = field(c, ...point(e))
+          if (!r) return
+          if (e.shiftKey && r.hitRef) { e.preventDefault(); toggleSingleHit(d, r.hitRef); return }
+          if (!r.excluded) inspectField(p, r, id, c)
+        }
+        c.oncontextmenu = e => {
+          if (locked || $('pen').checked) return
+          const r = field(c, ...point(e))
+          if (r?.hitRef) { e.preventDefault(); toggleSingleHit(d, r.hitRef) }
+        }
+        c.onmousemove = e => {
+          const r = $('pen').checked ? null : field(c, ...point(e))
+          c.style.cursor = $('pen').checked ? 'crosshair' : r ? 'pointer' : 'default'
+          c.title = r ? (r.hitRef ? `${r.title} · Klick: Original · Umschalt/Rechtsklick: An/Aus` : r.title) : ''
+        }
+        c.onpointerdown = e => { if (locked || !$('pen').checked) return; c.setPointerCapture(e.pointerId); drag = point(e) }
+        c.onpointermove = e => { if (!drag) return; const [a, b] = point(e); rect.hidden = false; Object.assign(rect.style, { top: 100 * Math.min(b, drag[1]) / c.height + '%', left: 100 * Math.min(a, drag[0]) / c.width + '%', width: 100 * Math.abs(a - drag[0]) / c.width + '%', height: 100 * Math.abs(b - drag[1]) / c.height + '%' }) }
+        c.onpointercancel = () => { drag = null; rect.hidden = true }
+        c.onpointerup = e => {
+          if (!drag) return
+          const [a, b] = point(e), [u, v] = drag; c.onpointercancel()
+          if (Math.abs(a - u) > 2 && Math.abs(b - v) > 2) { p.manual.push([u, v, a - u, b - v]); d.history.push(p); preview() }
+        }
+      } catch (e) { slot.textContent = 'Vorschau fehlgeschlagen · ' + e.message } finally { slot.loading = false }
+    }
+    watcher.observe(slot)
+  }
+  root.scrollTop = top
+}
+$('undo').onclick = () => { current().history.pop()?.manual.pop(); preview() }
+$('pen').addEventListener('change', conceal); $('pen').onchange = () => $('screen').classList.toggle('draw', $('pen').checked)
+
+async function make(d, ext) {
+  if (ext === 'txt' || ext === 'tsv' || ext === 'csv') return enc(d.output)
+  if (ext === 'docx') return word(d.output)
+  if (ext === 'xlsx') {
+    const x = await import(await url('xlsx.mjs')), b = x.utils.book_new(), rows = d.output.split('\n').map(r => r.split('\t')); let p = 0
+    d.sheets.forEach((n, i) => { x.utils.book_append_sheet(b, x.utils.aoa_to_sheet(rows.slice(p, i === d.sheets.length - 1 ? undefined : p + n)), 'Tabelle ' + (i + 1)); p += n })
+    return new Uint8Array(x.write(b, { type: 'array', bookType: 'xlsx' }))
+  }
+  return render(d, ext)
+}
+
+function field(c, u, v) {
+  return c.fields.findLast(r => {
+    const a = r.a || 0, x = u - r.x, y = v - r.y
+    const dx = x * Math.cos(a) + y * Math.sin(a), dy = y * Math.cos(a) - x * Math.sin(a)
+    return dx >= Math.min(0, r.w) - 2 && dx <= Math.max(0, r.w) + 2 && dy >= Math.min(0, r.h) - 2 && dy <= Math.max(0, r.h) + 2
+  })
+}
+
+// ==================== AES-256-GCM ENCRYPTED VAULT (.tarn) ====================
+let vaultRequest
+function openVault(request) {
+  vaultRequest = request
+  const restore = !request
+  $('vaultForm').reset(); $('errorVault').textContent = ''
+  $('vaultName').textContent = restore ? 'Originale wiederherstellen' : 'Originale verschlüsseln'
+  $('vaultHelp').textContent = restore ? 'ZIP entpacken und die .tarn-Datei auswählen. Du erhältst die Originaldateien als ZIP.' : 'Mindestens 12 Zeichen. Verwende ein langes, einmaliges Passwort und bewahre es getrennt auf. Ohne Passwort ist keine Wiederherstellung möglich.'
+  $('recoverFile').hidden = !restore; $('recoverFile').required = restore
+  $('againLabel').hidden = restore; $('again').required = !restore
+  $('runVault').textContent = restore ? 'Originale als ZIP laden' : 'ZIP mit Sicherung laden'
+  $('vault').showModal(); if (!restore) $('pwd').focus()
+}
+$('recover').onclick = () => openVault(null)
+$('cancelVault').onclick = () => $('vault').close()
+$('vault').onclose = () => { $('vaultForm').reset(); vaultRequest = null }
+$('vault').oncancel = e => { if ($('runVault').disabled) e.preventDefault() }
+
+async function vaultKey(password, salt) {
+  const key = await crypto.subtle.importKey('raw', enc(password), 'PBKDF2', false, ['deriveKey'])
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, hash: 'SHA-256', iterations: 600000 }, key, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+}
+async function secureCopy(docs, password) {
+  const files = Object.create(null)
+  for (const d of docs) {
+    const f = d.source, n = 'Dokument-' + String(results.indexOf(d) + 1).padStart(3, '0')
+    const name = f.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+    files[n + '/' + (name === '.' || name === '..' ? 'Original' : name)] = new Uint8Array(await f.arrayBuffer())
+  }
+  const plain = (await import(await url('zip.mjs'))).zipSync(files, { level: 0 })
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12))
+  const header = new Uint8Array([...enc('TARN01'), ...salt, ...iv])
+  const key = await vaultKey(password, salt)
+  const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: header }, key, plain)
+  return new Uint8Array(await new Blob([header, cipher]).arrayBuffer())
+}
+function saveBytes(data, name) {
+  const a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(new Blob([data])); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+$('vaultForm').onsubmit = async e => {
+  e.preventDefault()
+  const password = $('pwd').value, request = vaultRequest
+  if (request && password !== $('again').value) { $('errorVault').textContent = 'Passwörter stimmen nicht überein.'; return }
+  $('runVault').disabled = $('cancelVault').disabled = true; $('errorVault').textContent = 'Bitte warten …'
+  try {
+    if (request) {
+      const done = await download(request.all, request.txt, password)
+      if (done === false) return
+    } else {
+      const data = new Uint8Array(await $('recoverFile').files[0].arrayBuffer())
+      if (data.length < 50 || new TextDecoder().decode(data.slice(0, 6)) !== 'TARN01') throw Error()
+      const key = await vaultKey(password, data.slice(6, 22))
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(22, 34), additionalData: data.slice(0, 34) }, key, data.subarray(34))
+      saveBytes(plain, 'Tarn-Originale.zip')
+    }
+    $('vault').close()
+  } catch (err) { $('errorVault').textContent = request ? 'Export fehlgeschlagen · ' + err.message : 'Passwort falsch oder Sicherungsdatei beschädigt.' }
+  finally { $('runVault').disabled = $('cancelVault').disabled = false }
+}
+
+async function download(all, txt, password) {
+  conceal()
+  if ($('backup').checked && !password) { openVault({ all, txt }); return false }
+  lock(true)
+  try {
+    const pack = {}, docs = all ? results : [current()]
+    if (txt && docs.some(d => d.pages?.some(p => p.manual.length)) && !confirm('Manuelle Schwärzungen sind im TXT-Export nicht enthalten. Trotzdem als Text exportieren?')) return false
+    let filename
+    for (const [i, d] of docs.entries()) {
+      say('Erstelle Datei ' + (i + 1) + ' / ' + docs.length); $('progress').value = i / docs.length
+      const ext = txt ? 'txt' : d.ext; filename = 'Dokument-' + String(results.indexOf(d) + 1).padStart(3, '0') + '.' + ext
+      pack[filename] = await make(d, ext)
+    }
+    const archive = all || !!password
+    if (password) pack['Originale.tarn'] = await secureCopy(docs, password)
+    const data = archive ? (await import(await url('zip.mjs'))).zipSync(pack, { level: 1 }) : pack[filename]
+    const name = archive ? 'Tarn' + (txt ? '-Text' : '') + (password ? '-mit-Sicherung' : '') + '.zip' : filename
+    saveBytes(data, name); say('Download erstellt · ' + name)
+    return true
+  } catch (e) { if (password) throw e; say('Export fehlgeschlagen · ' + e.message); return false } finally { lock(false) }
+}
+for (const id of ['single', 'txt', 'all', 'alltxt']) $(id).onclick = () => download(id.startsWith('all'), id.endsWith('txt'))
+</script>

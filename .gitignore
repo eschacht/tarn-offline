@@ -1,0 +1,8 @@
+# Built single-file bundle (~150 MB, distributed via GitHub Releases due to GitHub's 100 MiB Git blob limit)
+Tarn-Offline.html
+
+# Local raw model/asset cache for building
+assets/
+__pycache__/
+*.pyc
+.DS_Store
